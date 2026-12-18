@@ -1,0 +1,263 @@
+// HTML-Oberfläche rund um den Canvas: Uhr, Geschwindigkeit, Balken, Fenster
+import { CONFIG } from './config.js';
+import { clockText } from './state.js';
+
+const $ = (id) => document.getElementById(id);
+let els = null;
+const last = {};
+
+export function initUI(handlers) {
+  els = {
+    day: $('day'),
+    clock: $('clock'),
+    points: $('points'),
+    money: $('money'),
+    rank: $('rank'),
+    teams: $('teams'),
+    pause: $('btn-pause'),
+    speeds: [1, 2, 3].map((n) => $(`btn-speed-${n}`)),
+    suspBar: $('susp-fill'),
+    suspVal: $('susp-val'),
+    suspTrend: $('susp-trend'),
+    suspBox: $('susp-box'),
+    harmBar: $('harm-fill'),
+    harmVal: $('harm-val'),
+    harmTrend: $('harm-trend'),
+    harmBox: $('harm-box'),
+    status: $('status'),
+    overlay: $('overlay'),
+  };
+  els.mute = $('btn-mute');
+  els.speedCycle = $('btn-speed-cycle');
+  els.fs = $('btn-fs');
+  els.pause.addEventListener('click', handlers.onPause);
+  els.mute.addEventListener('click', handlers.onMute);
+  els.speedCycle.addEventListener('click', handlers.onSpeedCycle);
+  els.fs.addEventListener('click', handlers.onFullscreen);
+  els.fs.hidden = !handlers.fullscreen;
+  els.speeds.forEach((b, i) => b.addEventListener('click', () => handlers.onSpeed(i + 1)));
+}
+
+function set(key, el, prop, value) {
+  if (last[key] === value) return;
+  last[key] = value;
+  if (prop === 'text') el.textContent = value;
+  else if (prop === 'height') el.style.setProperty('--v', value);
+  else if (prop === 'class') el.className = value;
+}
+
+const trendSymbol = (rate) => (rate > 0.05 ? '▲' : rate < -0.05 ? '▼' : '•');
+const euro = (n) => `${n.toLocaleString('de-DE')} €`;
+
+export function updateUI(s, meta, rankName) {
+  set('day', els.day, 'text', String(s.day));
+  set('rank', els.rank, 'text', rankName);
+  set('clock', els.clock, 'text', clockText(s.minute));
+  set('points', els.points, 'text', String(Math.floor(s.points)));
+  set('money', els.money, 'text', euro(meta.money));
+
+  const away = s.player.pose !== 'sit';
+  const teamsText = s.teams.yellow ? 'Abwesend' : away && s.gadgets.jiggler ? 'Grün (Jiggler)' : 'Verfügbar';
+  set('teams', els.teams, 'text', teamsText);
+  set('teamsC', els.teams, 'class', 'teams ' + (s.teams.yellow ? 'yellow' : 'green'));
+
+  const playing = s.phase === 'playing';
+  set('pause', els.pause, 'class', 'btn' + (playing && s.paused ? ' pressed' : ''));
+  set('speedCycle', els.speedCycle, 'text', ['▶', '▶▶', '▶▶▶'][s.speed - 1]);
+  els.speeds.forEach((b, i) =>
+    set(`sp${i}`, b, 'class', 'btn' + (s.speed === i + 1 && !(playing && s.paused) ? ' pressed' : '')),
+  );
+
+  const susp = Math.round(s.suspicion);
+  const harm = Math.round(s.harmony);
+  set('suspBar', els.suspBar, 'height', `${s.suspicion}%`);
+  set('suspVal', els.suspVal, 'text', String(susp));
+  set('suspTrend', els.suspTrend, 'text', trendSymbol(s.trend.suspicion));
+  set('suspTrendC', els.suspTrend, 'class', 'trend ' + (s.trend.suspicion > 0.05 ? 'bad' : s.trend.suspicion < -0.05 ? 'good' : ''));
+  set('suspBox', els.suspBox, 'class', 'meter' + (susp >= 80 ? ' danger' : ''));
+
+  set('harmBar', els.harmBar, 'height', `${s.harmony}%`);
+  set('harmVal', els.harmVal, 'text', String(harm));
+  set('harmTrend', els.harmTrend, 'text', trendSymbol(s.trend.harmony));
+  set('harmTrendC', els.harmTrend, 'class', 'trend ' + (s.trend.harmony < -0.05 ? 'bad' : s.trend.harmony > 0.05 ? 'good' : ''));
+  set('harmBox', els.harmBox, 'class', 'meter' + (harm <= 20 ? ' danger' : ''));
+}
+
+export function setMuteButton(muted) {
+  els.mute.textContent = muted ? '♪ Aus' : '♪ An';
+  els.mute.title = muted ? 'Ton einschalten (M)' : 'Ton ausschalten (M)';
+  els.mute.className = 'btn mute' + (muted ? ' pressed' : '');
+}
+
+export function setStatus(text) {
+  set('status', els.status, 'text', text);
+}
+
+// ---- Fenster ----
+
+// buttons: [{ text, onClick, primary }]
+function showWindow({ title, body, buttons, variant = '', onShopBuy }) {
+  els.overlay.innerHTML = `
+    <div class="window ${variant}" role="dialog" aria-label="${title}">
+      <div class="titlebar">${title}</div>
+      <div class="body">${body}</div>
+      <div class="actions">${buttons
+        .map((b, i) => `<button class="btn big${b.primary ? '' : ' secondary'}" data-btn="${i}">${b.text}</button>`)
+        .join('')}</div>
+    </div>`;
+  els.overlay.hidden = false;
+  els.overlay.querySelectorAll('[data-btn]').forEach((el) =>
+    el.addEventListener('click', () => {
+      hideWindow();
+      buttons[Number(el.dataset.btn)].onClick();
+    }),
+  );
+  els.overlay.querySelectorAll('[data-buy]').forEach((el) =>
+    el.addEventListener('click', () => onShopBuy && onShopBuy(el.dataset.buy)),
+  );
+}
+
+export function hideWindow() {
+  els.overlay.hidden = true;
+  els.overlay.innerHTML = '';
+}
+
+function boardHtml(g) {
+  const head = g.rank.next
+    ? `Noch ${g.rank.toNext.toLocaleString('de-DE')} Zockpunkte bis ${g.rank.next}`
+    : 'Höchster Rang erreicht';
+  return `
+    <div class="board">
+      <div class="shop-head">Pixel Legends – Freunde <span>Dein Rang: <b>${g.rank.name}</b></span></div>
+      ${g.board
+        .map(
+          (r, i) => `<div class="board-row${r.me ? ' me' : ''}"><span>${i + 1}. ${r.name}</span>
+          <span class="rank-name">${r.rank}</span><span class="num">${r.points.toLocaleString('de-DE')}</span></div>`,
+        )
+        .join('')}
+      <div class="shop-note">${head}</div>
+    </div>`;
+}
+
+function commentHtml(gaming) {
+  if (!gaming) return '';
+  const up = gaming.rankUp ? `<div class="rankup">Aufstieg: ${gaming.rank.name}!</div>` : '';
+  return `${up}<div class="chat"><span>Gruppenchat</span> ${gaming.comment}</div>`;
+}
+
+const row = (label, value, cls = '') => `<tr><td>${label}</td><td class="num ${cls}">${value}</td></tr>`;
+
+function shopHtml(items, money) {
+  return `
+    <div class="shop">
+      <div class="shop-head">Homeoffice einrichten <span>Kontostand: <b>${euro(money)}</b></span></div>
+      ${items
+        .map(
+          (g) => `
+        <div class="shop-item${g.owned ? ' owned' : ''}">
+          <div class="shop-text"><b>${g.name}</b><br><small>${g.text}</small></div>
+          ${
+            g.owned
+              ? '<span class="tag">vorhanden</span>'
+              : `<button class="btn" data-buy="${g.id}" ${g.affordable ? '' : 'disabled'}>${euro(g.price)}</button>`
+          }
+        </div>`,
+        )
+        .join('')}
+      <div class="shop-note">Gadgets bleiben dir auch nach einer Kündigung.</div>
+    </div>`;
+}
+
+export function showIntro(info, onStart, onReset) {
+  const T = CONFIG.teams;
+  const resume = info.progress
+    ? `<p class="resume">Weiter geht's: <b>Job ${info.job}, Tag ${info.day}</b> · Kontostand ${euro(info.money)}${
+        info.gadgets.length ? ` · Im Homeoffice: ${info.gadgets.join(', ')}` : ''
+      } · Rang: ${info.rank}</p>`
+    : '';
+  const buttons = [{ text: info.progress ? 'Weiterspielen' : 'Arbeitstag beginnen', onClick: onStart, primary: true }];
+  if (info.progress) {
+    buttons.push({ text: 'Neu anfangen', onClick: onReset });
+    showWindow({
+      title: 'Homeoffice Simulator – Prototyp',
+      body: `${resume}
+       <p>Zock so viel wie möglich, ohne aufzufliegen. Teams springt nach ${T.awayAfter} Minuten
+       Abwesenheit auf Gelb, und jeden Tag im Job schaut der Chef genauer hin.</p>
+       ${info.touch ? '<p>Antippen: hingehen und loslegen. Laptop antippen: Arbeiten/Zocken.</p>'
+         : '<p><kbd>Leertaste</kbd> Pause, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Geschwindigkeit, <kbd>Tab</kbd> Arbeiten/Zocken, <kbd>A</kbd>/<kbd>W</kbd>/<kbd>X</kbd> Anruf.</p>'}`,
+      buttons,
+    });
+    return;
+  }
+  showWindow({
+    title: 'Homeoffice Simulator – Prototyp',
+    body: `
+     <p>Zock so viel wie möglich, ohne aufzufliegen. Deine Zockpunkte bringen dich im Online-Spiel
+     <b>Pixel Legends</b> von Bronze bis Legende und an deinen Freunden vorbei. Jeder überstandene Tag bringt
+     ${euro(CONFIG.job.salary)} Gehalt, mit dem du dein Homeoffice ausbaust.
+     Bei <b class="red">Chef-Verdacht 100</b> bist du gekündigt, bei <b class="pink">Haussegen 0</b> ist das Homeoffice vorbei.
+     Dann suchst du dir einen neuen Job. <b>Geld und Gadgets behältst du.</b></p>
+     <ul>
+       <li><b>Schreibtisch</b> anklicken: hinsetzen. <b>Laptop</b> anklicken oder <kbd>Tab</kbd>: zwischen Arbeiten und Zocken wechseln.</li>
+       <li>Bist du länger als ${T.awayAfter} Minuten weg vom Laptop, springt <b>Teams auf Gelb</b> und der Chef wird schneller misstrauisch.</li>
+       <li><b>Spülmaschine</b> oder <b>Waschmaschine piept</b>: hinklicken und ausräumen. Bleibt die Wäsche
+       länger als ${CONFIG.chores.wash.stinkAfter} Minuten liegen, <b>stinkt sie</b> (Haussegen −${CONFIG.chores.wash.stinkPenalty}).</li>
+       <li><b>Kevin ruft an</b>: direkt am Handy annehmen oder wegdrücken${info.touch ? '' : ' (<kbd>A</kbd> / <kbd>W</kbd>, auflegen <kbd>X</kbd>)'}. ${CONFIG.kevin.ringTime} Spielminuten Zeit.</li>
+       <li>Jeden Tag im Job schaut der Chef etwas genauer hin.</li>
+       <li>${info.touch ? 'Pause und Geschwindigkeit oben in der Leiste.' : '<kbd>Leertaste</kbd> Pause, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Geschwindigkeit.'} Befehle gehen auch in der Pause.</li>
+     </ul>`,
+    buttons,
+  });
+}
+
+export function showResetConfirm(onYes, onNo) {
+  showWindow({
+    title: 'Neu anfangen?',
+    body: '<p class="center">Kontostand, Gadgets, Rekorde und der laufende Job werden gelöscht.</p>',
+    buttons: [
+      { text: 'Ja, alles löschen', onClick: onYes, primary: true },
+      { text: 'Abbrechen', onClick: onNo },
+    ],
+    variant: 'gameover',
+  });
+}
+
+export function showDayEnd(r, gaming, shop, onBuy, onNext) {
+  showWindow({
+    title: `Feierabend – Tag ${r.day} geschafft`,
+    body: `<p class="title-award">„${r.title}“</p>
+     <p class="center">${r.text}</p>
+     <table class="stats">
+       ${row('Zockpunkte heute', r.points + (r.dayRecord ? ' <span class="record">NEU!</span>' : ''), 'big')}
+       ${row('Chef-Verdacht', `${r.suspicion} <small>→ morgen früh ${r.nextSuspicion}</small>`, 'red')}
+       ${row('Haussegen', `${r.harmony} <small>→ morgen früh ${r.nextHarmony}</small>`, 'pink')}
+       ${row('Gehalt', `+${euro(r.salary)}`)}
+     </table>
+     ${commentHtml(r.gaming)}
+     <div class="panels">${boardHtml(gaming)}${shopHtml(shop.items, shop.money)}</div>`,
+    buttons: [{ text: `Weiter zu Tag ${r.day + 1}`, onClick: onNext, primary: true }],
+    onShopBuy: onBuy,
+  });
+}
+
+export function showJobLost(info, r, records, gaming, shop, onBuy, onNext) {
+  const kept = r.gadgets.length ? r.gadgets.join(', ') : 'noch keine Gadgets';
+  showWindow({
+    title: info.title,
+    body: `<p class="title-award red">${info.headline}</p>
+     <p class="center">${info.text}</p>
+     <table class="stats">
+       ${row('Job', `#${r.jobNumber}`)}
+       ${row('Durchgehalten', `${r.daysSurvived} ${r.daysSurvived === 1 ? 'Tag' : 'Tage'}`)}
+       ${row('Zockpunkte in diesem Job', r.jobPoints + (r.jobRecord ? ' <span class="record">NEU!</span>' : ''), 'big')}
+       ${row('Längste Anstellung', `${records.longestJob} ${records.longestJob === 1 ? 'Tag' : 'Tage'}`)}
+       ${row('Rekord pro Job', records.bestJobPoints)}
+     </table>
+     <p class="center kept">Das bleibt dir: <b>${euro(r.money)}</b>, ${kept} und dein Rang <b>${gaming.rank.name}</b>.</p>
+     ${commentHtml(r.gaming)}
+     <div class="panels">${boardHtml(gaming)}${shopHtml(shop.items, shop.money)}</div>`,
+    buttons: [{ text: 'Neuen Job suchen', onClick: onNext, primary: true }],
+    variant: 'gameover',
+    onShopBuy: onBuy,
+  });
+}

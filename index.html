@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Homeoffice Simulator – Prototyp</title>
+  <meta name="claude:search" content="Pixel-Art-Browserspiel im Stil früher 90er-Aufbauspiele: Arbeitstage im Homeoffice von 8 bis 17 Uhr, Tag für Tag bis zur Kündigung, wie ein Roguelite. Man wechselt zwischen Arbeiten, Zocken und Haushalt, balanciert Chef-Verdacht, Haussegen und Teams-Status und kauft vom Gehalt Gadgets wie einen Maus-Jiggler. Wohnküche im Querschnitt wie ein Puppenhaus, mit Pause, drei Geschwindigkeiten und Chiptune-Sounds.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Startscreen: schwarz, Pixel-Logo, Start-Knopf -->
+  <div id="title-screen">
+    <canvas id="logo" width="140" height="86" aria-label="Homeoffice Simulator"></canvas>
+    <button class="btn big start" id="btn-start">Start</button>
+    <div class="title-foot">Prototyp · Ton an für Startmelodie</div>
+  </div>
+
+  <div id="app">
+    <header id="topbar" class="panel">
+      <div class="logo">HOMEOFFICE<span>SIMULATOR</span></div>
+      <div class="field"><span class="label" data-short="Tag">Tag</span><span id="day" class="lcd short">1</span></div>
+      <div class="field"><span class="label" data-short="">Uhrzeit</span><span id="clock" class="lcd">08:00</span></div>
+      <div class="controls">
+        <button id="btn-pause" class="btn" title="Pause (Leertaste)">❚❚</button>
+        <button id="btn-speed-1" class="btn" title="Langsam (1)">▶</button>
+        <button id="btn-speed-2" class="btn" title="Normal (2)">▶▶</button>
+        <button id="btn-speed-3" class="btn" title="Schnell (3)">▶▶▶</button>
+        <button id="btn-speed-cycle" class="btn" title="Geschwindigkeit wechseln">▶▶</button>
+        <button id="btn-mute" class="btn mute" title="Ton aus (M)">♪ An</button>
+        <button id="btn-fs" class="btn" title="Vollbild" hidden>⛶</button>
+      </div>
+      <div class="field"><span class="label" data-short="">Teams</span><span id="teams" class="teams green">Verfügbar</span></div>
+      <div class="field"><span class="label" data-short="Zock">Zockpunkte</span><span id="points" class="lcd green">0</span></div>
+      <div class="field"><span class="label" data-short="">Rang</span><span id="rank" class="rank">Bronze</span></div>
+      <div class="field"><span class="label" data-short="">Konto</span><span id="money" class="lcd dim">0 €</span></div>
+    </header>
+
+    <main id="main">
+      <aside id="side" class="panel">
+        <div id="susp-box" class="meter">
+          <div class="meter-title red">CHEF</div>
+          <div class="meter-icon boss" aria-hidden="true"></div>
+          <div class="tube"><div id="susp-fill" class="fill red"></div></div>
+          <div class="meter-val"><span id="susp-val">20</span> <span id="susp-trend" class="trend">•</span></div>
+          <div class="meter-label">Verdacht</div>
+        </div>
+        <div id="harm-box" class="meter">
+          <div class="meter-title pink">HAUS</div>
+          <div class="meter-icon heart" aria-hidden="true">♥</div>
+          <div class="tube"><div id="harm-fill" class="fill pink"></div></div>
+          <div class="meter-val"><span id="harm-val">70</span> <span id="harm-trend" class="trend">•</span></div>
+          <div class="meter-label">Haussegen</div>
+        </div>
+      </aside>
+
+      <div id="stage">
+        <canvas id="game" width="320" height="200"></canvas>
+        <!-- am Handy wandern Kopfleiste, Balken und Statuszeile hierher, direkt ins Spielbild -->
+        <div id="hud"></div>
+        <div id="overlay" hidden></div>
+        <div id="rotate-hint">
+          <div class="rotate-box">
+            <div class="rotate-icon" aria-hidden="true"></div>
+            <p>Halte dein Handy quer.<br>Dann wird das Spiel deutlich größer.</p>
+            <button class="btn big" id="rotate-ok">Trotzdem spielen</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer id="status" class="panel"></footer>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+// Spielzustand und Fortschreiben der Spielzeit
+import { CONFIG, TITLES } from './config.js';
+import { SPOTS } from './world.js';
+import { updateMovement, updateActivity, updateTasks, updateTeams, firstTaskTime } from './activities.js';
+import { updateKevin, makeKevinSchedule } from './events.js';
+
+// carry: was aus dem laufenden Job in den Tag übernommen wird
+export function createState(rng = Math.random, carry = {}) {
+  return {
+    rng,
+    phase: 'intro', // intro | playing | dayEnd | gameOver
+    paused: true,
+    speed: CONFIG.defaultSpeed,
+    minute: 0, // Spielminuten seit Tagesbeginn
+    day: carry.day ?? 1,
+    gadgets: { ...(carry.gadgets || {}) },
+
+    suspicion: carry.suspicion ?? CONFIG.start.suspicion,
+    harmony: carry.harmony ?? CONFIG.start.harmony,
+    points: CONFIG.start.points,
+    teams: { away: 0, yellow: false },
+    trend: { suspicion: 0, harmony: 0 }, // Änderung pro Spielminute, geglättet
+
+    player: {
+      x: SPOTS.desk.x,
+      targetX: SPOTS.desk.x,
+      facing: 1,
+      targetFacing: 1,
+      pose: 'sit', // sit | stand | walk
+      activity: 'work', // work | game | chore | call | walk | idle
+      deskMode: 'work', // was am Laptop läuft
+      pending: null, // Ziel-Aktion beim Ankommen
+      chore: null,
+      walkDist: 0,
+    },
+
+    tasks: {
+      dish: { open: 0, progress: 0 },
+      wash: { open: 0, progress: 0, deadline: null, stinky: false },
+    },
+    nextTaskAt: firstTaskTime(rng),
+
+    kevin: {
+      schedule: makeKevinSchedule(rng),
+      ring: null, // { start, end, accepted }
+      call: null, // { total, remaining, line, lineTimer }
+      answered: 0,
+      declined: 0,
+      missed: 0,
+      hungUp: 0,
+    },
+
+    stats: { work: 0, game: 0, chore: 0, call: 0, idle: 0, choresDone: 0 },
+    floaters: [],
+    anim: 0, // Echtzeit-Sekunden für Animationen, steht bei Pause
+    endReason: null,
+  };
+}
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// Spielzeit um dt Spielminuten fortschreiben
+export function advance(s, dt) {
+  if (s.phase !== 'playing' || s.paused) return;
+  while (dt > 0 && s.phase === 'playing') {
+    const step = Math.min(dt, 0.25);
+    stepOnce(s, step);
+    dt -= step;
+  }
+}
+
+function stepOnce(s, dt) {
+  const before = { suspicion: s.suspicion, harmony: s.harmony };
+  s.minute += dt;
+
+  updateMovement(s, dt);
+  updateActivity(s, dt);
+  updateTasks(s, dt);
+  updateTeams(s, dt);
+  updateKevin(s, dt);
+
+  // je länger im Job, desto stärker wirkt jeder Verdachts-Zuwachs
+  const gain = s.suspicion - before.suspicion;
+  if (gain > 0) s.suspicion = before.suspicion + gain * (1 + CONFIG.job.suspicionGrowthPerDay * (s.day - 1));
+
+  s.suspicion = clamp(s.suspicion, 0, 100);
+  s.harmony = clamp(s.harmony, 0, 100);
+
+  for (const key of ['suspicion', 'harmony']) {
+    const rate = (s[key] - before[key]) / dt;
+    // kleine Sprünge (Strafen, Boni) nicht als Trend werten
+    if (Math.abs(rate * dt) < 2) s.trend[key] += (rate - s.trend[key]) * Math.min(1, dt / 2);
+  }
+
+  if (s.suspicion >= 100) return endGame(s, 'boss');
+  if (s.harmony <= 0) return endGame(s, 'home');
+  if (s.minute >= CONFIG.day.length) {
+    s.minute = CONFIG.day.length;
+    s.phase = 'dayEnd';
+    s.paused = true;
+  }
+}
+
+function endGame(s, reason) {
+  s.phase = 'gameOver';
+  s.endReason = reason;
+  s.paused = true;
+}
+
+export function dayResult(s) {
+  const r = {
+    points: Math.floor(s.points),
+    suspicion: Math.round(s.suspicion),
+    harmony: Math.round(s.harmony),
+  };
+  const t = TITLES.find((x) => x.when(r));
+  return { ...r, title: t.title, text: t.text };
+}
+
+export function clockText(minute) {
+  const total = CONFIG.day.startHour * 60 + Math.floor(minute);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}

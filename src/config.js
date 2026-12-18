@@ -1,0 +1,182 @@
+// Alle Balancing-Werte an einem Ort.
+// Raten gelten pro Spielminute, Dauern sind in Spielminuten.
+// Zum Nachjustieren reicht es, hier Zahlen zu ändern.
+
+export const CONFIG = {
+  day: {
+    startHour: 8,
+    endHour: 17,
+    length: 540, // 8:00 bis 17:00
+  },
+
+  // Echtzeit-Millisekunden pro Spielminute für die Tasten 1, 2, 3
+  speeds: { 1: 333, 2: 222, 3: 133 },
+  speedNames: { 1: 'Langsam', 2: 'Normal', 3: 'Schnell' },
+  defaultSpeed: 2, // "Normal": ein Tag dauert ca. 2 Minuten
+  maxFrameMs: 100, // größere Sprünge (z. B. Tab im Hintergrund) werden gekappt
+
+  walkPxPerMin: 36, // Laufen kostet Spielzeit: quer durch den Raum ca. 5 Min
+
+  start: {
+    suspicion: 20, // Chef-Verdacht 0–100, bei 100 Game Over
+    harmony: 70, // Haussegen 0–100, bei 0 Game Over
+    points: 0, // Zockpunkte
+  },
+
+  rates: {
+    work: { suspicion: -0.5 },
+    game: { suspicion: +0.4, points: 1 },
+    chore: { suspicion: +0.2 },
+    idle: { suspicion: +0.3 }, // nichts tun oder laufen
+    call: { suspicion: -0.3 }, // Telefonat mit Kevin sieht nach Arbeit aus
+  },
+
+  chores: {
+    dish: { name: 'Spülmaschine ausräumen', duration: 10, harmony: 5, maxOpen: 1 },
+    // Waschmaschine ist fertig und muss ausgeräumt werden, sonst stinkt die Wäsche
+    wash: {
+      name: 'Waschmaschine ausräumen',
+      duration: 15,
+      harmony: 5,
+      maxOpen: 1,
+      stinkAfter: 60, // Spielminuten bis die Wäsche stinkt (ca. 13 s auf Normal)
+      stinkPenalty: 10, // Haussegen-Verlust, wenn sie stinkt
+    },
+  },
+
+  tasks: {
+    firstAt: [30, 60], // erste Aufgabe etwas früher, damit der Einstieg nicht leer ist
+    interval: [60, 90], // danach alle 60–90 Spielminuten eine neue Aufgabe
+    maxOpen: 3, // höchstens 3 gleichzeitig
+    harmonyDecay: 0.1, // Haussegen-Verlust pro Minute und offener Aufgabe
+  },
+
+  kevin: {
+    calls: [2, 3], // Anrufe pro Tag
+    earliest: 40, // frühestens 8:40
+    latest: 480, // spätestens 16:00
+    minGap: 80, // Mindestabstand zwischen zwei Anrufen
+    ringTime: 30, // so lange klingelt das Handy (ca. 7 s auf Normal) (nach dem Annehmen wartet Kevin, bis du am Platz bist)
+    talk: [15, 25], // so lange will Kevin reden
+    declinePenalty: 10, // Wegdrücken oder verpassen
+    hangupPenaltyPerMin: 0.5, // früher auflegen, pro restlicher Gesprächsminute
+    lineEvery: 3, // alle 3 Spielminuten ein neuer Satz in der Sprechblase
+  },
+
+  // Teams-Status: wer zu lange nicht am Laptop sitzt, wird gelb
+  teams: {
+    awayAfter: 5, // nach 5 Spielminuten weg vom Laptop springt Teams auf Gelb
+    yellowSuspicion: 0.2, // zusätzlicher Chef-Verdacht pro Minute, solange gelb
+  },
+
+  // Roguelite: ein Job besteht aus vielen Tagen, bis zur Kündigung
+  job: {
+    salary: 100, // Gehalt pro überstandenem Tag in €
+    // Der Chef schaut jeden Tag genauer hin: Verdachts-Zuwachs +10 % pro Tag im Job
+    suspicionGrowthPerDay: 0.1,
+  },
+  overnight: {
+    suspicion: -25, // über Nacht beruhigt sich der Chef etwas
+    harmony: +10, // Feierabend mit der Familie
+  },
+
+  saveKey: 'homeoffice-simulator.save',
+};
+
+// Gadgets fürs Homeoffice. Bleiben nach einer Kündigung erhalten.
+export const GADGETS = {
+  jiggler: {
+    name: 'Maus-Jiggler',
+    price: 250,
+    text: 'Wackelt die Maus, solange du weg bist. Teams bleibt grün.',
+  },
+  mhm: {
+    name: 'Mhm-Bot',
+    price: 400,
+    text: 'Sagt im Telefonat „Mhm“ für dich. Während Kevin redet, kannst du zocken (halbe Zockpunkte).',
+    callPointsFactor: 0.5,
+  },
+  monitor: {
+    name: 'Zweiter Monitor',
+    price: 500,
+    text: 'Das Spiel läuft auf dem zweiten Bildschirm. Zocken fällt weniger auf.',
+    gameSuspicion: 0.3, // statt rates.game.suspicion
+  },
+  robot: {
+    name: 'Saugroboter',
+    price: 600,
+    text: 'Hilft im Haushalt mit. Spülmaschine und Wäsche gehen ein Drittel schneller.',
+    choreFactor: 2 / 3, // Dauer der Haushaltsaufgaben
+  },
+};
+
+// Gaming-Rang im Online-Spiel „Pixel Legends“: Zockpunkte sammeln sich über alle Jobs
+export const RANKS = [
+  { name: 'Bronze', from: 0 },
+  { name: 'Silber', from: 500 },
+  { name: 'Gold', from: 1500 },
+  { name: 'Platin', from: 3000 },
+  { name: 'Diamant', from: 5000 },
+  { name: 'Legende', from: 8000 },
+];
+
+// Freunde in der Rangliste: Startwert und Zuwachs pro gespieltem Tag
+export const FRIENDS = [
+  { name: 'Tobi', start: 300, perDay: 70 },
+  { name: 'Mia', start: 1200, perDay: 110 },
+  { name: 'Dennis', start: 4200, perDay: 60 },
+];
+
+// Titel für die Tagesauswertung, von oben nach unten geprüft
+export const TITLES = [
+  {
+    title: 'Zock-Legende',
+    when: (r) => r.points >= 320,
+    text: 'Mehr gezockt als gearbeitet, und keiner hat es gemerkt.',
+  },
+  {
+    title: 'Faulpelz-Profi',
+    when: (r) => r.points >= 200 && r.suspicion < 50,
+    text: 'Viel gezockt, kaum aufgefallen. So geht Homeoffice.',
+  },
+  {
+    title: 'Auf Messers Schneide',
+    when: (r) => r.points >= 200,
+    text: 'Viel gezockt, aber der Chef schaut schon genauer hin.',
+  },
+  {
+    title: 'Verdächtig fleißig',
+    when: (r) => r.points < 60,
+    text: 'So viel gearbeitet? Kevin fragt sich, ob alles okay ist.',
+  },
+  {
+    title: 'Hausmann des Monats',
+    when: (r) => r.harmony >= 85,
+    text: 'Zuhause läuft es rund. Beim Zocken ist noch Luft nach oben.',
+  },
+  {
+    title: 'Solider Drückeberger',
+    when: () => true,
+    text: 'Nicht schlecht für den Anfang.',
+  },
+];
+
+// Ende eines Jobs
+export const GAME_OVER = {
+  boss: {
+    title: 'Gekündigt!',
+    headline: 'Der Chef will dich morgen um 8 sprechen.',
+    text: 'Der Chef-Verdacht hat 100 erreicht. Den Job bist du los.',
+  },
+  home: {
+    title: 'Krach zu Hause!',
+    headline: 'Familienrat: Ab sofort arbeitest du im Büro.',
+    text: 'Der Haussegen ist auf 0. Ohne Homeoffice ist dieser Job für dich gelaufen.',
+  },
+};
+
+// Zufallszahl aus einem Bereich [min, max] der Config
+export function randRange(rng, [min, max], integer = true) {
+  const v = min + rng() * (max - min + (integer ? 1 : 0));
+  return integer ? Math.floor(v) : v;
+}
