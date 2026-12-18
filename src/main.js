@@ -1,6 +1,6 @@
 // Spielschleife, Zeit, Pause, Geschwindigkeit, Eingaben, Ablauf zwischen den Tagen
 import { CONFIG, GAME_OVER } from './config.js';
-import { createState, advance } from './state.js';
+import { createState, advance, friendsBehind } from './state.js';
 import { render, drawLogo } from './render.js';
 import { W, H, hitTest, hoverLabel, activityLabel } from './world.js';
 import { clickDesk, clickChore, toggleDeskMode, addFloater, canToggleDesk } from './activities.js';
@@ -224,7 +224,9 @@ function handlePhaseChange() {
       openDayEnd(r);
     }
   } else if (s.phase === 'gameOver') {
-    openJobLost(GAME_OVER[s.endReason], loseJob(meta, s, s.endReason));
+    const info = GAME_OVER[s.endReason];
+    const text = typeof info.text === 'function' ? info.text({ points: Math.floor(s.points), goal: s.goal }) : info.text;
+    openJobLost({ ...info, text }, loseJob(meta, s, s.endReason));
   }
 }
 
@@ -372,7 +374,7 @@ function frame(now) {
   render(bctx, s, hover, view);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(buffer, view.x, view.y, view.w, view.h, 0, 0, view.w, view.h);
-  updateUI(s, meta, rankOf(meta.rankPoints).name, careerInfo(meta.job.level).name);
+  updateUI(s, meta, rankOf(meta.rankPoints).name, careerInfo(meta.job.level).name, friendsBehind(s));
   const tapText = tapInfo && now < tapInfo.until ? tapInfo.text : null;
   setStatus(
     s.cutscene

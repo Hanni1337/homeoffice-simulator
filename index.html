@@ -32,7 +32,6 @@
         <button id="btn-fs" class="btn" title="Vollbild" hidden>⛶</button>
       </div>
       <div class="field"><span class="label" data-short="">Teams</span><span id="teams" class="teams green">Verfügbar</span></div>
-      <div class="field"><span class="label" data-short="Zock">Zockpunkte</span><span id="points" class="lcd green">0</span></div>
       <div class="field"><span class="label" data-short="">Rang</span><span id="rank" class="rank">Bronze</span></div>
       <div class="field"><span class="label" data-short="">Konto</span><span id="money" class="lcd dim">0 €</span></div>
     </header>
@@ -52,6 +51,13 @@
           <div class="tube"><div id="harm-fill" class="fill pink"></div></div>
           <div class="meter-val"><span id="harm-val">70</span> <span id="harm-trend" class="trend">•</span></div>
           <div class="meter-label">Haussegen</div>
+        </div>
+        <div id="zock-box" class="meter" title="Tagesziel deiner Freunde in Pixel Legends">
+          <div class="meter-title green">ZOCK</div>
+          <div class="meter-icon pad" aria-hidden="true"></div>
+          <div class="tube"><div id="zock-fill" class="fill green"></div></div>
+          <div class="meter-val"><span id="zock-val">0</span><span class="goal-inline">/<span id="zock-goal-c">100</span></span> <span id="zock-trend" class="trend">•</span></div>
+          <div class="meter-label">Ziel <span id="zock-goal">100</span></div>
         </div>
       </aside>
 

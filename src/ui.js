@@ -1,5 +1,5 @@
 // HTML-Oberfläche rund um den Canvas: Uhr, Geschwindigkeit, Balken, Fenster
-import { CONFIG, PROMOTION, careerStep } from './config.js';
+import { CONFIG, PROMOTION, careerStep, friendGoal } from './config.js';
 import { clockText } from './state.js';
 
 const $ = (id) => document.getElementById(id);
@@ -10,7 +10,6 @@ export function initUI(handlers) {
   els = {
     day: $('day'),
     clock: $('clock'),
-    points: $('points'),
     money: $('money'),
     rank: $('rank'),
     career: $('career'),
@@ -25,6 +24,12 @@ export function initUI(handlers) {
     harmVal: $('harm-val'),
     harmTrend: $('harm-trend'),
     harmBox: $('harm-box'),
+    zockBar: $('zock-fill'),
+    zockVal: $('zock-val'),
+    zockGoal: $('zock-goal'),
+    zockGoalC: $('zock-goal-c'),
+    zockTrend: $('zock-trend'),
+    zockBox: $('zock-box'),
     status: $('status'),
     overlay: $('overlay'),
   };
@@ -50,12 +55,11 @@ function set(key, el, prop, value) {
 const trendSymbol = (rate) => (rate > 0.05 ? '▲' : rate < -0.05 ? '▼' : '•');
 const euro = (n) => `${n.toLocaleString('de-DE')} €`;
 
-export function updateUI(s, meta, rankName, careerName) {
+export function updateUI(s, meta, rankName, careerName, behind) {
   set('day', els.day, 'text', String(s.day));
   set('career', els.career, 'text', careerName);
   set('rank', els.rank, 'text', rankName);
   set('clock', els.clock, 'text', clockText(s.minute));
-  set('points', els.points, 'text', String(Math.floor(s.points)));
   set('money', els.money, 'text', euro(meta.money));
 
   const away = s.player.pose !== 'sit';
@@ -83,6 +87,18 @@ export function updateUI(s, meta, rankName, careerName) {
   set('harmTrend', els.harmTrend, 'text', trendSymbol(s.trend.harmony));
   set('harmTrendC', els.harmTrend, 'class', 'trend ' + (s.trend.harmony < -0.05 ? 'bad' : s.trend.harmony > 0.05 ? 'good' : ''));
   set('harmBox', els.harmBox, 'class', 'meter' + (harm <= 20 ? ' danger' : ''));
+
+  // Zockleiste: füllt sich bis zum Tagesziel der Freunde, sinkt nie
+  const pts = Math.floor(s.points);
+  const done = pts >= s.goal;
+  const gaining = s.player.activity === 'game' || (s.player.activity === 'call' && s.gadgets.mhm && s.player.deskMode === 'game');
+  set('zockBar', els.zockBar, 'height', `${Math.min(100, (pts / s.goal) * 100)}%`);
+  set('zockVal', els.zockVal, 'text', String(pts));
+  set('zockGoal', els.zockGoal, 'text', String(s.goal));
+  set('zockGoalC', els.zockGoalC, 'text', String(s.goal));
+  set('zockTrend', els.zockTrend, 'text', done ? '✓' : gaining && playing ? '▲' : '•');
+  set('zockTrendC', els.zockTrend, 'class', 'trend ' + (done || (gaining && playing) ? 'good' : ''));
+  set('zockBox', els.zockBox, 'class', 'meter' + (done ? ' done' : behind && playing ? ' danger' : ''));
 }
 
 export function setMuteButton(muted) {
@@ -206,7 +222,7 @@ export function showIntro(info, onStart, onReset) {
     showWindow({
       title: 'Homeoffice Simulator – Prototyp',
       body: `${resume}
-       <p>Zock so viel wie möglich, ohne aufzufliegen. Teams springt nach ${T.awayAfter} Minuten
+       <p>Zock genug für deine Freunde, ohne aufzufliegen. Heute erwarten sie <b>${friendGoal(info.day)} Zockpunkte</b>. Teams springt nach ${T.awayAfter} Minuten
        Abwesenheit auf Gelb. Gute Tage bringen dich die Karriereleiter hoch, und je höher du stehst, desto genauer schaut der Chef hin.</p>
        ${info.touch ? '<p>Antippen: hingehen und loslegen. Laptop antippen: Arbeiten/Zocken.</p>'
          : '<p><kbd>Leertaste</kbd> Pause, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Geschwindigkeit, <kbd>Tab</kbd> Arbeiten/Zocken, <kbd>A</kbd>/<kbd>W</kbd>/<kbd>X</kbd> Anruf.</p>'}`,
@@ -217,10 +233,12 @@ export function showIntro(info, onStart, onReset) {
   showWindow({
     title: 'Homeoffice Simulator – Prototyp',
     body: `
-     <p>Zock so viel wie möglich, ohne aufzufliegen. Deine Zockpunkte bringen dich im Online-Spiel
+     <p>Drei Leisten, drei Fronten: Arbeiten hält den <b class="red">Chef</b> ruhig, Haushalt den <b class="pink">Haussegen</b>,
+     und fürs Ansehen bei deinen Freunden musst du jeden Tag genug <b class="green">zocken</b>. Deine Zockpunkte bringen dich im Online-Spiel
      <b>Pixel Legends</b> von Bronze bis Legende und an deinen Freunden vorbei. Jeder überstandene Tag bringt
      Gehalt (als Azubi ${euro(careerStep(0).salary)}), mit dem du dein Homeoffice ausbaust.
-     Bei <b class="red">Chef-Verdacht 100</b> bist du gekündigt, bei <b class="pink">Haussegen 0</b> ist das Homeoffice vorbei.
+     Bei <b class="red">Chef-Verdacht 100</b> bist du gekündigt, bei <b class="pink">Haussegen 0</b> ist das Homeoffice vorbei,
+     und verfehlst du das <b class="green">Zock-Tagesziel</b>, kündigst du selbst.
      Dann suchst du dir einen neuen Job. <b>Geld und Gadgets behältst du.</b></p>
      <ul>
        <li><b>Schreibtisch</b> anklicken: hinsetzen. <b>Laptop</b> anklicken oder <kbd>Tab</kbd>: zwischen Arbeiten und Zocken wechseln.</li>
@@ -228,6 +246,8 @@ export function showIntro(info, onStart, onReset) {
        <li><b>Spülmaschine</b> oder <b>Waschmaschine piept</b>: hinklicken und ausräumen. Bleibt die Wäsche
        länger als ${CONFIG.chores.wash.stinkAfter} Minuten liegen, <b>stinkt sie</b> (Haussegen −${CONFIG.chores.wash.stinkPenalty}).</li>
        <li><b>Kevin ruft an</b>: direkt am Handy annehmen oder wegdrücken${info.touch ? '' : ' (<kbd>A</kbd> / <kbd>W</kbd>, auflegen <kbd>X</kbd>)'}. ${CONFIG.kevin.ringTime} Spielminuten Zeit.</li>
+       <li><b>Zockleiste</b>: Deine Freunde erwarten jeden Tag ein <b>Tagesziel an Zockpunkten</b> (Tag 1: ${friendGoal(1)}, danach jeden Tag 10 % mehr).
+       Schaffst du es bis 17 Uhr nicht, blamierst du dich so, dass du <b>selbst kündigst</b>.</li>
        <li><b>Karriereleiter</b>: Feierabend mit Chef-Verdacht unter ${PROMOTION.goodDayMaxSuspicion} ist ein guter Tag.
        Nach ein paar guten Tagen wirst du befördert: mehr Gehalt, aber der Chef schaut genauer hin.</li>
        <li>${info.touch ? 'Pause und Geschwindigkeit oben in der Leiste.' : '<kbd>Leertaste</kbd> Pause, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Geschwindigkeit.'} Befehle gehen auch in der Pause.</li>
@@ -254,11 +274,12 @@ export function showDayEnd(r, gaming, shop, onBuy, onNext) {
     body: `<p class="title-award">„${r.title}“</p>
      <p class="center">${r.text}</p>
      <table class="stats">
-       ${row('Zockpunkte heute', r.points + (r.dayRecord ? ' <span class="record">NEU!</span>' : ''), 'big')}
+       ${row('Zockpunkte heute', `${r.points} <small>/ Ziel ${r.goal} ✓</small>` + (r.dayRecord ? ' <span class="record">NEU!</span>' : ''), 'big')}
        ${row('Chef-Verdacht', `${r.suspicion} <small>→ morgen früh ${r.nextSuspicion}</small>`, 'red')}
        ${row('Haussegen', `${r.harmony} <small>→ morgen früh ${r.nextHarmony}</small>`, 'pink')}
        ${row('Gehalt', `+${euro(r.salary)}`)}
      </table>
+     <p class="center">Morgen erwarten deine Freunde <b class="green">${r.nextGoal} Zockpunkte</b>.</p>
      ${loveHtml(r)}
      ${careerHtml(r.career)}
      ${commentHtml(r.gaming)}

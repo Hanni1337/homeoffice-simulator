@@ -1,7 +1,7 @@
 // Spielzustand und Fortschreiben der Spielzeit
-import { CONFIG, TITLES, careerStep } from './config.js';
+import { CONFIG, TITLES, careerStep, friendGoal } from './config.js';
 import { SPOTS } from './world.js';
-import { updateMovement, updateActivity, updateTasks, updateTeams, firstTaskTime } from './activities.js';
+import { updateMovement, updateActivity, updateTasks, updateTeams, firstTaskTime, addFloater } from './activities.js';
 import { updateKevin, makeKevinSchedule } from './events.js';
 
 // carry: was aus dem laufenden Job in den Tag übernommen wird
@@ -22,6 +22,9 @@ export function createState(rng = Math.random, carry = {}) {
     suspicion: carry.suspicion ?? CONFIG.start.suspicion,
     harmony: carry.harmony ?? CONFIG.start.harmony,
     points: CONFIG.start.points,
+    goal: friendGoal(carry.day ?? 1), // Tagesziel der Freunde an Zockpunkten
+    goalReached: false,
+    goalWarned: false,
     teams: { away: 0, yellow: false },
     trend: { suspicion: 0, harmony: 0 }, // Änderung pro Spielminute, geglättet
 
@@ -84,6 +87,7 @@ function stepOnce(s, dt) {
   updateTasks(s, dt);
   updateTeams(s, dt);
   updateKevin(s, dt);
+  updateFriends(s);
 
   // je höher auf der Karriereleiter, desto stärker wirkt jeder Verdachts-Zuwachs
   const gain = s.suspicion - before.suspicion;
@@ -102,8 +106,34 @@ function stepOnce(s, dt) {
   if (s.harmony <= 0) return endGame(s, 'home');
   if (s.minute >= CONFIG.day.length) {
     s.minute = CONFIG.day.length;
+    // Tagesziel verfehlt: vor den Freunden blamiert, du kündigst selbst
+    if (!goalMet(s)) return endGame(s, 'friends');
     s.phase = 'dayEnd';
     s.paused = true;
+  }
+}
+
+const goalMet = (s) => Math.floor(s.points) >= s.goal;
+
+// Zockpunkte, die heute noch fehlen
+export function pointsMissing(s) {
+  return Math.max(0, s.goal - Math.floor(s.points));
+}
+
+// Wird es knapp? Mehr als warnShare der restlichen Zeit müsste gezockt werden.
+export function friendsBehind(s) {
+  if (goalMet(s)) return false;
+  const left = Math.max(0, CONFIG.day.length - s.minute);
+  return pointsMissing(s) > left * CONFIG.rates.game.points * CONFIG.friends.warnShare;
+}
+
+function updateFriends(s) {
+  if (!s.goalReached && goalMet(s)) {
+    s.goalReached = true;
+    addFloater(s, 'TAGESZIEL GESCHAFFT!', 160, 140, '#54fc54');
+  } else if (!s.goalWarned && friendsBehind(s)) {
+    s.goalWarned = true;
+    addFloater(s, 'TOBI: WO BLEIBST DU?', 160, 140, '#54fc54');
   }
 }
 
@@ -118,7 +148,9 @@ export function dayResult(s) {
     points: Math.floor(s.points),
     suspicion: Math.round(s.suspicion),
     harmony: Math.round(s.harmony),
+    goal: s.goal,
   };
+  r.goalMet = r.points >= r.goal;
   r.loveNight = r.harmony >= CONFIG.love.harmony;
   const t = TITLES.find((x) => x.when(r));
   return { ...r, title: t.title, text: t.text };

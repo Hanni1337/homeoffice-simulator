@@ -1,5 +1,5 @@
 // Roguelite-Schleife: Job über mehrere Tage, Gehalt, Shop, Kündigung, Spielstand
-import { CONFIG, GADGETS, RANKS, FRIENDS, CAREER, PROMOTION, careerStep } from './config.js';
+import { CONFIG, GADGETS, RANKS, FRIENDS, CAREER, PROMOTION, careerStep, friendGoal } from './config.js';
 import { dayResult } from './state.js';
 
 const VERSION = 1;
@@ -106,6 +106,7 @@ export function finishDay(m, s) {
     money: m.money,
     nextSuspicion: j.suspicion,
     nextHarmony: j.harmony,
+    nextGoal: friendGoal(j.day),
     dayRecord,
     gaming,
     career,
@@ -154,7 +155,7 @@ export function loseJob(m, s, reason) {
   const jobPoints = j.points + todayPoints;
   const daysSurvived = j.day - 1;
   const jobRecord = jobPoints > m.records.bestJobPoints;
-  const gaming = addGamingDay(m, todayPoints);
+  const gaming = addGamingDay(m, todayPoints, reason === 'friends' ? s.goal : null);
 
   m.records.bestJobPoints = Math.max(m.records.bestJobPoints, jobPoints);
   m.records.bestDayPoints = Math.max(m.records.bestDayPoints, todayPoints);
@@ -229,7 +230,8 @@ export function leaderboard(m) {
 }
 
 // Tagespunkte gutschreiben, Rangaufstieg und überholte Freunde erkennen, Kommentar wählen
-function addGamingDay(m, points) {
+// missedGoal: Tagesziel, das verfehlt wurde (dann lästern die Freunde)
+function addGamingDay(m, points, missedGoal = null) {
   const before = m.rankPoints;
   const beforeRank = rankOf(before);
   const aheadBefore = FRIENDS.filter((f) => friendPoints(f, m.totalDays) > before).map((f) => f.name);
@@ -241,11 +243,19 @@ function addGamingDay(m, points) {
     return friendPoints(f, m.totalDays) <= m.rankPoints;
   });
   const rankUp = afterRank.index > beforeRank.index;
-  return { points, rank: afterRank, rankUp, overtaken, comment: friendComment(points, rankUp, afterRank, overtaken) };
+  return { points, rank: afterRank, rankUp, overtaken, comment: missedGoal != null ? missedComment(points, missedGoal) : friendComment(points, rankUp, afterRank, overtaken) };
 }
 
 function pick(list, seed) {
   return list[seed % list.length];
+}
+
+function missedComment(points, goal) {
+  return pick([
+    `Dennis: ${points} von ${goal}? Kündig halt, dann hast du Zeit.`,
+    `Mia: Wir haben auf dich gewartet. Ganze ${goal - points} Punkte haben gefehlt.`,
+    'Tobi: Arbeit oder wir. Entscheide dich.',
+  ], points);
 }
 
 function friendComment(points, rankUp, rank, overtaken) {

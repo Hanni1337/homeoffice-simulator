@@ -158,7 +158,7 @@ html, body {
 }
 
 #side {
-  width: 120px;
+  width: 176px;
   flex: none;
   height: calc(var(--stage-h) + 6px);
   display: flex;
@@ -239,6 +239,27 @@ html, body {
 
 .red { color: var(--red); }
 .pink { color: #d43c64; }
+
+/* ---- Zockleiste: Tagesziel der Freunde ---- */
+.meter-title.green { color: #1c7c24; }
+b.green { color: #1c7c24; }
+.fill.green { background-color: #34c834; }
+.meter.done .fill { background-color: #fcd434; }
+.meter.done .meter-title { color: #9c7c00; }
+.goal-inline { display: none; }
+/* Gamepad als Pixel-Grafik aus Schatten */
+.meter-icon.pad::before {
+  content: "";
+  width: 3px;
+  height: 3px;
+  transform: translate(-12px, -7px);
+  box-shadow:
+    3px 0px #3c3c4c, 6px 0px #3c3c4c, 9px 0px #3c3c4c, 12px 0px #3c3c4c, 15px 0px #3c3c4c, 18px 0px #3c3c4c, 0px 3px #3c3c4c, 3px 3px #fcfcfc,
+    6px 3px #3c3c4c, 9px 3px #3c3c4c, 12px 3px #3c3c4c, 15px 3px #3c3c4c, 18px 3px #e02c2c, 21px 3px #3c3c4c, 0px 6px #fcfcfc, 3px 6px #fcfcfc,
+    6px 6px #fcfcfc, 9px 6px #3c3c4c, 12px 6px #3c3c4c, 15px 6px #e02c2c, 18px 6px #3c3c4c, 21px 6px #e02c2c, 0px 9px #3c3c4c, 3px 9px #fcfcfc,
+    6px 9px #3c3c4c, 9px 9px #3c3c4c, 12px 9px #3c3c4c, 15px 9px #3c3c4c, 18px 9px #e02c2c, 21px 9px #3c3c4c, 0px 12px #3c3c4c, 3px 12px #3c3c4c,
+    18px 12px #3c3c4c, 21px 12px #3c3c4c;
+}
 
 /* ---- Spielfläche ---- */
 
@@ -504,7 +525,6 @@ body.compact .logo, body.compact .label, body.compact #rank, body.compact #money
 body.compact #btn-speed-1, body.compact #btn-speed-2, body.compact #btn-speed-3 { display: none; }
 body.compact .field:has(#rank), body.compact .field:has(#money), body.compact .field:has(#career), body.compact .field:has(#teams) .label { display: none; }
 body.compact .field { gap: 3px; }
-body.compact .field:has(#points)::before { content: "Zock"; font-size: 10px; color: #a8c8a8; }
 body.compact .lcd { font-size: 12px; padding: 1px 4px; min-width: 0; border-width: 1px; }
 body.compact .teams { min-width: 0; font-size: 0; padding: 0; gap: 0; border: 0; background: transparent; }
 body.compact .teams::before { width: 11px; height: 11px; }
@@ -514,7 +534,7 @@ body.compact #btn-speed-cycle { display: inline-block; }
 body.compact #side {
   display: flex;
   flex: 1;
-  min-width: 140px;
+  min-width: 210px;
   width: auto;
   height: auto;
   flex-direction: row;
@@ -532,7 +552,10 @@ body.compact .tube {
   background-image: none;
 }
 body.compact .fill { height: 100%; width: var(--v, 0%); background-image: none; }
-body.compact .meter-val { font-size: 11px; color: #fff; min-width: 18px; }
+body.compact .meter-val { font-size: 11px; color: #fff; min-width: 18px; white-space: nowrap; }
+body.compact .goal-inline { display: inline; color: #a8c8a8; }
+body.compact .meter-title.green { color: #54fc54; }
+body.compact .meter.done .meter-title { color: #fcd434; }
 
 body.compact #status {
   position: absolute;

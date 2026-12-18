@@ -90,6 +90,15 @@ export const CONFIG = {
     sceneSeconds: 9, // Länge der Szene in Echtzeit
   },
 
+  // Freunde in Pixel Legends: Tagesziel an Zockpunkten (Vorschlag).
+  // Wer es um 17 Uhr nicht geschafft hat, kündigt selbst, um mehr zocken zu können.
+  friends: {
+    goalBase: 100, // Tagesziel am ersten Tag eines Jobs
+    goalGrowth: 1.1, // jeden Tag 10 % mehr
+    goalRound: 5, // auf 5 Punkte gerundet
+    warnShare: 0.5, // Warnung, sobald du mehr als die Hälfte der restlichen Zeit zocken müsstest
+  },
+
   // Teams-Status: wer zu lange nicht am Laptop sitzt, wird gelb
   teams: {
     awayAfter: 5, // nach 5 Spielminuten weg vom Laptop springt Teams auf Gelb
@@ -118,6 +127,13 @@ export const CAREER = [
   { name: 'Abteilungsleiter', salary: 550, suspicionFactor: 1.7, goodDays: 5 },
   { name: 'Vorstand', salary: 800, suspicionFactor: 2.0, goodDays: null },
 ];
+
+// Tagesziel der Freunde für einen Tag im Job (Tag 1 = goalBase, danach jeweils +10 %)
+export function friendGoal(day) {
+  const f = CONFIG.friends;
+  const raw = f.goalBase * f.goalGrowth ** Math.max(0, day - 1);
+  return Math.round(raw / f.goalRound) * f.goalRound;
+}
 
 // Stufe sicher nachschlagen (auch wenn die Liste später kürzer oder länger wird)
 export function careerStep(level) {
@@ -221,6 +237,13 @@ export const GAME_OVER = {
     title: 'Krach zu Hause!',
     headline: 'Familienrat: Ab sofort arbeitest du im Büro.',
     text: 'Der Haussegen ist auf 0. Ohne Homeoffice ist dieser Job für dich gelaufen.',
+  },
+  friends: {
+    title: 'Du kündigst!',
+    headline: 'Pixel Legends geht vor: Du kündigst selbst.',
+    text: (r) =>
+      `Nur ${r.points} von ${r.goal} Zockpunkten. Im Gruppenchat lachen sie über dich. ` +
+      'Damit du endlich mehr Zeit zum Zocken hast, schmeißt du den Job hin.',
   },
 };
 

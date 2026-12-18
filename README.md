@@ -1,8 +1,8 @@
 # Homeoffice Simulator
 
-Pixel-Art-Browserspiel im Stil früher 90er-Aufbauspiele: Arbeitstage im Homeoffice von 8 bis 17 Uhr, Tag für Tag bis zur Kündigung – wie ein Roguelite. Man wechselt zwischen Arbeiten, Zocken und Haushalt, balanciert Chef-Verdacht, Haussegen und Teams-Status und kauft vom Gehalt Gadgets wie einen Maus-Jiggler.
+Pixel-Art-Browserspiel im Stil früher 90er-Aufbauspiele: Arbeitstage im Homeoffice von 8 bis 17 Uhr, Tag für Tag bis zur Kündigung – wie ein Roguelite. Man wechselt zwischen Arbeiten, Zocken und Haushalt, balanciert drei Leisten (Chef-Verdacht, Haussegen, Zock-Tagesziel der Freunde) und den Teams-Status und kauft vom Gehalt Gadgets wie einen Maus-Jiggler.
 
-Status: Prototyp (MVP-Schritt 5).
+Status: Prototyp (MVP-Schritt 8).
 
 ## Spielen
 

@@ -191,7 +191,7 @@ function noise(at, dur, vol) {
 
 // ---- Regie: schaut jedes Bild auf den Spielzustand und spielt passende Töne ----
 
-const fresh = () => ({ dish: 0, wash: 0, ring: false, ringAt: 0, dishAt: 0, washAt: 0, choresDone: 0, stepAt: 0, scolds: 0 });
+const fresh = () => ({ dish: 0, wash: 0, ring: false, ringAt: 0, dishAt: 0, washAt: 0, choresDone: 0, stepAt: 0, scolds: 0, goal: false });
 const last = fresh();
 
 export function resetSoundState() {
@@ -232,6 +232,10 @@ export function updateSound(s, nowMs) {
   // Frau meckert über das Geschirr
   if (s.stats.dishScolds > last.scolds) scold();
   last.scolds = s.stats.dishScolds;
+
+  // Tagesziel der Freunde geschafft
+  if (s.goalReached && !last.goal) successJingle();
+  last.goal = s.goalReached;
 
   // Ausräumen geschafft
   if (s.stats.choresDone > last.choresDone) successJingle();
