@@ -636,3 +636,121 @@ body.compact #rotate-hint { position: fixed !important; z-index: 20 !important; 
 .ladder span.done { background: #fce454; }
 .promo { text-align: center; font-weight: bold; color: #fce454; background: #2c1c4c; padding: 4px; margin-top: 6px; }
 .promo.love { color: #fc8ca4; background: #3c1430; }
+
+/* ---- Tagesbilanz nach Feierabend (src/dayend.js) ---- */
+/* Pixelschriften liegen im Repo (SIL Open Font License, siehe fonts/) */
+
+@font-face { font-family: 'VT323'; src: url(fonts/vt323.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Press Start 2P'; src: url(fonts/press-start-2p.woff2) format('woff2'); font-display: swap; }
+
+#dayend {
+  position: absolute; inset: 0; z-index: 5; overflow: hidden;
+  font: 20px/1.3 'VT323', ui-monospace, monospace; color: #f6eedd;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+#dayend[hidden] { display: none; }
+body.compact #dayend { position: fixed; z-index: 11; }
+#dayend * { box-sizing: border-box; min-width: 0; }
+#dayend svg { display: block; }
+#dayend button {
+  font: 400 11px/1.4 'Press Start 2P', ui-monospace, monospace; min-height: 34px; padding: 8px 12px;
+  background: #3a2b57; color: #f6eedd; border: 3px solid #0b0714;
+  box-shadow: inset -3px -3px 0 #0005, inset 3px 3px 0 #fff2; cursor: pointer;
+}
+#dayend button:active { translate: 0 2px; }
+#dayend button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.d-dim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, #2a1b48e6, #0b0714f2); opacity: 0; }
+.d-stage { position: absolute; left: 0; top: 0; width: 640px; height: 360px; transform-origin: 0 0; }
+.d-stage > *, .d-ov > *, .d-lview > *, .d-lworld > *, .d-chest > * { position: absolute; }
+.d-fx { left: 0; top: 0; pointer-events: none; }
+.d-hint { left: 0; width: 640px; bottom: 2px; text-align: center; font-size: 14px; color: #b9abd2; pointer-events: none; text-shadow: 1px 1px 0 #0b0714; }
+.d-hd { left: 20px; top: 12px; display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
+.d-hd > * { position: relative; }
+.d-fb { font: 400 18px/1 'Press Start 2P', monospace; color: #ffcc33; text-shadow: 3px 3px 0 #8a4a12, 5px 5px 0 #0b0714; }
+.d-dl { font-size: 22px; }
+.d-lc { left: 20px; top: 44px; width: 300px; display: flex; flex-direction: column; gap: 6px; }
+.d-rc { left: 336px; top: 44px; width: 284px; display: flex; flex-direction: column; gap: 8px; }
+.d-award { margin-bottom: 2px; }
+.d-award b { display: block; font: 400 11px/1.5 'Press Start 2P', monospace; color: #ffcc33; }
+.d-award span { display: block; font-size: 18px; line-height: 1.1; }
+.d-panel { background: #211636ee; border: 2px solid #0b0714; box-shadow: 0 0 0 2px #3a2b57; }
+.d-row { position: relative; height: 40px; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0 10px 3px 8px; }
+.d-ic { display: flex; justify-content: center; }
+.d-lb { font-size: 18px; line-height: 1; }
+.d-sub { display: block; font-size: 15px; line-height: 1; color: #b9abd2; margin-top: 2px; }
+.d-val { font: 400 12px/1 'Press Start 2P', monospace; text-align: right; white-space: nowrap; }
+.d-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #0b0714; overflow: hidden; }
+.d-bar i { display: block; height: 100%; width: 0; }
+.d-badge { display: inline-block; font: 400 8px/1 'Press Start 2P', monospace; background: #ff5a4e; color: #fff; padding: 3px 4px; margin-left: 6px; vertical-align: 2px; }
+.d-blk { padding: 7px 10px; }
+.d-lbl { font: 400 8px/1 'Press Start 2P', monospace; color: #b9abd2; display: flex; justify-content: space-between; }
+.d-nm { display: flex; align-items: center; gap: 8px; font: 400 12px/1.4 'Press Start 2P', monospace; color: #ffcc33; margin: 6px 0 4px; white-space: nowrap; }
+.d-tx { font-size: 17px; line-height: 1.05; }
+.d-tx.m { color: #b9abd2; }
+.d-boxes { display: flex; gap: 5px; margin: 2px 0 4px; }
+.d-boxes span { width: 18px; height: 14px; background: #0b0714; border: 2px solid #3a2b57; }
+.d-boxes span.f { background: #ffcc33; border-color: #8a4a12; box-shadow: inset -2px -2px 0 #c27c12; }
+.d-rbar { height: 10px; background: #0b0714; border: 2px solid #3a2b57; position: relative; margin: 2px 0 3px; }
+.d-rbar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #5fb2ff, #8ae0ff); }
+.d-rnum { font-size: 15px; color: #b9abd2; display: flex; justify-content: space-between; }
+.d-chat { display: flex; gap: 8px; align-items: flex-start; }
+.d-av { flex: none; width: 26px; height: 26px; display: grid; place-items: center; font: 400 10px/1 'Press Start 2P', monospace; color: #fff; border: 2px solid #0b0714; }
+.d-bub { background: #f6eedd; color: #1a1020; border: 2px solid #0b0714; padding: 4px 8px; font-size: 17px; line-height: 1.05; }
+.d-bub b { display: block; font: 400 8px/1.4 'Press Start 2P', monospace; color: #6b3fa0; }
+.d-btns { right: 20px; bottom: 8px; display: flex; gap: 8px; }
+#dayend .d-pbtn { background: #ffcc33; color: #1a1020; }
+.d-ov { left: 0; top: 0; width: 640px; height: 360px; background: radial-gradient(ellipse at 50% 45%, #2d1d50f5, #07040ef8); }
+.d-ttl { left: 0; width: 640px; text-align: center; font: 400 22px/1 'Press Start 2P', monospace; color: #ffcc33; text-shadow: 3px 3px 0 #8a4a12, 5px 5px 0 #0b0714; }
+.d-sub2 { left: 0; width: 640px; text-align: center; font-size: 26px; }
+.d-rays { border-radius: 50%; background: repeating-conic-gradient(#ffe9a0 0 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(circle, #000 10%, transparent 66%); mask: radial-gradient(circle, #000 10%, transparent 66%); opacity: .7; }
+/* Karriereleiter im Querformat */
+.d-lview { left: 20px; top: 20px; width: 300px; height: 320px; overflow: hidden; border: 3px solid #0b0714; box-shadow: 0 0 0 2px #3a2b57; }
+.d-lworld { left: 0; right: 0; bottom: 0; background: linear-gradient(to top, #1b1736 0%, #2b2763 22%, #56428f 45%, #a8608e 70%, #f39a6e 88%, #ffd98a 100%); }
+.d-star { width: 2px; height: 2px; background: #fff7d6; opacity: .75; }
+.d-bld { background: repeating-linear-gradient(0deg, #231b45 0 8px, transparent 8px 16px), repeating-linear-gradient(90deg, #231b45 0 6px, #b48a3a 6px 11px); border-top: 5px solid #2d2357; }
+.d-ground { left: 0; right: 0; bottom: 0; background: #120c1f; border-top: 3px solid #2e2350; }
+.d-ladder { left: 126px; width: 48px; background: repeating-linear-gradient(to top, transparent 0 19px, #8a4a22 19px 24px) 7px 100% / 34px 100% no-repeat; }
+.d-ladder::before, .d-ladder::after { content: ''; position: absolute; top: 0; bottom: 0; width: 8px; background: #c97a3e; box-shadow: inset -2px 0 #6a3216, inset 2px 0 #e9a86a; }
+.d-ladder::before { left: 0; }
+.d-ladder::after { right: 0; }
+.d-lrung { left: 120px; width: 60px; height: 8px; background: #f0c040; border: 2px solid #0b0714; }
+.d-plate { right: 184px; max-width: 112px; background: #0b0714; color: #b9abd2; border: 2px solid #3a2b57; padding: 2px 6px; font-size: 17px; line-height: 1; text-align: right; hyphens: manual; }
+.d-plate.on { color: #ffcc33; border-color: #ffcc33; }
+.d-ledge { left: 172px; width: 84px; height: 9px; background: #6a3216; border-top: 3px solid #d08a4c; box-shadow: 0 3px 0 #0b0714; }
+.d-chest { left: 190px; width: 48px; height: 40px; }
+.d-chest .lid { top: 0; }
+.d-chest .base { top: 18px; }
+.d-chest .lido { top: -6px; display: none; }
+.d-chest.open .lid { display: none; }
+.d-chest.open .lido { display: block; }
+.d-lock { left: 22px; top: 21px; width: 4px; height: 4px; }
+.d-glow { left: 50%; top: 50%; width: 120px; height: 120px; translate: -50% -50%; background: radial-gradient(circle, #ffe58aa0, transparent 62%); }
+.d-hero { left: 132px; }
+.d-hero .fb2, .d-hero.f2 .fa { display: none; }
+.d-hero.f2 .fb2 { display: block; }
+.d-empty { width: 80px; text-align: center; font-size: 17px; color: #e8dfff; text-shadow: 1px 1px 0 #0b0714; pointer-events: none; }
+.d-pcard { left: 346px; top: 92px; width: 272px; background: #fff4d0; color: #1a1020; border: 3px solid #0b0714; box-shadow: 0 0 0 3px #ffcc33, 5px 5px 0 3px #0b0714; padding: 12px 12px 10px; text-align: center; }
+.d-pcard small { display: block; font: 400 8px/1.4 'Press Start 2P', monospace; color: #6b5a7e; }
+.d-pcard h3 { margin: 6px 0 2px; font: 400 14px/1.4 'Press Start 2P', monospace; color: #8a4a12; hyphens: manual; }
+.d-fr { font-size: 17px; color: #6b5a7e; }
+.d-sal { font-size: 22px; margin: 6px 0 4px; }
+.d-sal b { font: 400 11px/1 'Press Start 2P', monospace; }
+.d-sal .d-nw { color: #1f8a3a; }
+.d-pcard p { margin: 0; font-size: 17px; line-height: 1.1; color: #4a3a5e; }
+/* Auswahl und Shop */
+#dayend .d-choice { width: 255px; height: 196px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; background: #211636; box-shadow: 0 0 0 3px #3a2b57, 5px 5px 0 3px #0b0714; text-align: center; font-size: 12px; line-height: 1.5; }
+.d-choice span { font: 18px/1.1 'VT323', monospace; color: #b9abd2; }
+#dayend .d-choice.go { box-shadow: 0 0 0 3px #ffcc33, 5px 5px 0 3px #0b0714; color: #ffcc33; }
+#dayend .d-choice:hover { translate: 0 -3px; }
+.d-shead { left: 24px; top: 18px; width: 592px; display: flex; justify-content: space-between; align-items: center; }
+.d-shead b { font: 400 14px/1 'Press Start 2P', monospace; color: #ffcc33; }
+.d-konto { display: flex; align-items: center; gap: 6px; font: 400 12px/1 'Press Start 2P', monospace; color: #ffcc33; }
+.d-sgrid { left: 24px; top: 52px; width: 592px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.d-gcard { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; padding: 10px; background: #211636; border: 2px solid #0b0714; box-shadow: 0 0 0 2px #3a2b57; min-height: 116px; }
+.d-gcard.own { box-shadow: 0 0 0 2px #1f8a3a; }
+.d-gi { display: flex; justify-content: center; padding-top: 4px; }
+.d-gn { display: flex; justify-content: space-between; align-items: center; gap: 6px; font: 400 10px/1.3 'Press Start 2P', monospace; }
+.d-gcard p { margin: 6px 0 0; font-size: 16px; line-height: 1.05; color: #b9abd2; }
+#dayend .d-gcard button { font-size: 9px; min-height: 30px; padding: 6px 8px; background: #ffcc33; color: #1a1020; flex: none; }
+#dayend .d-gcard button:disabled { background: #3a2b57; color: #7d6f99; cursor: not-allowed; }
+.d-sfoot { left: 24px; bottom: 22px; font-size: 16px; color: #b9abd2; }

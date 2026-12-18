@@ -163,29 +163,6 @@ function commentHtml(gaming) {
   return `${up}<div class="chat"><span>Gruppenchat</span> ${gaming.comment}</div>`;
 }
 
-// Karriere-Fortschritt: Stufe, gute Tage bis zur nächsten Beförderung
-function careerHtml(c) {
-  if (!c) return '';
-  const promo = c.promoted
-    ? `<div class="promo">Beförderung: ${c.from} → ${c.name}! Gehalt jetzt ${euro(c.salary)} pro Tag, dafür schaut der Chef genauer hin.</div>`
-    : '';
-  if (c.top) return `${promo}<p class="center">Du bist <b>${c.name}</b>. Ganz oben angekommen.</p>`;
-  const boxes = Array.from({ length: c.need }, (_, i) => `<span class="${i < c.goodDays ? 'done' : ''}"></span>`).join('');
-  const left = c.need - c.goodDays;
-  const today = c.promoted ? '' : c.good ? 'Guter Tag! ' : `Kein guter Tag (Chef-Verdacht ab ${PROMOTION.goodDayMaxSuspicion}). `;
-  return `${promo}<p class="center">${today}<b>${c.name}</b>: noch ${left} ${left === 1 ? 'guter Tag' : 'gute Tage'} bis ${c.next}</p>
-    <div class="ladder" aria-hidden="true">${boxes}</div>`;
-}
-
-// Haussegen 100 zum Feierabend: Motivationsschub am nächsten Morgen
-function loveHtml(r) {
-  if (!r.loveNight) return '';
-  const L = CONFIG.love;
-  const until = CONFIG.day.startHour + L.boostMinutes / 60;
-  const factor = String(L.workFactor).replace('.', ',');
-  return `<div class="promo love">♥ Perfekter Feierabend! Morgen von ${CONFIG.day.startHour} bis ${until} Uhr bist du hochmotiviert: Arbeiten senkt den Chef-Verdacht ${factor}-mal so schnell.</div>`;
-}
-
 const row = (label, value, cls = '') => `<tr><td>${label}</td><td class="num ${cls}">${value}</td></tr>`;
 
 function shopHtml(items, money) {
@@ -265,27 +242,6 @@ export function showResetConfirm(onYes, onNo) {
       { text: 'Abbrechen', onClick: onNo },
     ],
     variant: 'gameover',
-  });
-}
-
-export function showDayEnd(r, gaming, shop, onBuy, onNext) {
-  showWindow({
-    title: `Feierabend – Tag ${r.day} geschafft`,
-    body: `<p class="title-award">„${r.title}“</p>
-     <p class="center">${r.text}</p>
-     <table class="stats">
-       ${row('Zockpunkte heute', `${r.points} <small>/ Ziel ${r.goal} ✓</small>` + (r.dayRecord ? ' <span class="record">NEU!</span>' : ''), 'big')}
-       ${row('Chef-Verdacht', `${r.suspicion} <small>→ morgen früh ${r.nextSuspicion}</small>`, 'red')}
-       ${row('Haussegen', `${r.harmony} <small>→ morgen früh ${r.nextHarmony}</small>`, 'pink')}
-       ${row('Gehalt', `+${euro(r.salary)}`)}
-     </table>
-     <p class="center">Morgen erwarten deine Freunde <b class="green">${r.nextGoal} Zockpunkte</b>.</p>
-     ${loveHtml(r)}
-     ${careerHtml(r.career)}
-     ${commentHtml(r.gaming)}
-     <div class="panels">${boardHtml(gaming)}${shopHtml(shop.items, shop.money)}</div>`,
-    buttons: [{ text: `Weiter zu Tag ${r.day + 1}`, onClick: onNext, primary: true }],
-    onShopBuy: onBuy,
   });
 }
 

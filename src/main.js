@@ -10,8 +10,9 @@ import {
   leaderboard, rankOf, careerInfo,
 } from './meta.js';
 import {
-  initUI, updateUI, setStatus, showIntro, showResetConfirm, showDayEnd, showJobLost, setMuteButton,
+  initUI, updateUI, setStatus, showIntro, showResetConfirm, showJobLost, setMuteButton,
 } from './ui.js';
+import { playDayEnd } from './dayend.js';
 import { unlock, startMelody, loveMelody, updateSound, resetSoundState, isMuted, setMuted } from './sound.js';
 
 // Die ganze Szene wird in einen 320×200-Puffer gezeichnet,
@@ -184,14 +185,12 @@ const shop = () => ({ items: shopItems(meta), money: meta.money });
 
 const gamingInfo = () => ({ rank: rankOf(meta.rankPoints), points: Math.floor(meta.rankPoints), board: leaderboard(meta) });
 
+// Tagesbilanz mit Animation, danach Auswahl: Shop oder nächster Tag
 function openDayEnd(r) {
-  showDayEnd(
+  playDayEnd(
     r,
-    gamingInfo(),
-    shop(),
-    (id) => {
-      if (buy(meta, id)) openDayEnd(r);
-    },
+    meta.rankPoints,
+    { items: () => shopItems(meta), money: () => meta.money, buy: (id) => buy(meta, id) },
     startDay,
   );
 }

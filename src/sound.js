@@ -49,6 +49,11 @@ export function unlock() {
 
 const ready = () => ctx && master && !muted && ctx.state === 'running';
 
+// Für die Tagesbilanz (dayend.js): Audio-Ausgang, solange Ton an ist
+export function audioOut() {
+  return ready() ? { ctx, master } : null;
+}
+
 // Ein Ton mit kurzer Hüllkurve
 function tone(freq, at, dur, { type = 'square', vol = 0.12, slide = 0 } = {}) {
   const t = ctx.currentTime + at;
