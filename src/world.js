@@ -1,5 +1,6 @@
 // Raum, Objekte, Laufziele und Klickflächen. Reine Daten und Logik, kein Zeichnen.
 import { CONFIG, GADGETS } from './config.js';
+import { boostActive } from './activities.js';
 
 export const W = 320;
 export const H = 200;
@@ -29,7 +30,7 @@ export const UI = {
   decline: { x: 245, y: 126, w: 58, h: 12 },
   callBubble: { x: 194, y: 99, w: 74, h: 31 },
   hangup: { x: 207, y: 116, w: 48, h: 11 },
-  dishBubble: { x: 51, y: 135, w: 24, h: 9 },
+  dishBubble: { x: 38, y: 130, w: 30, h: 14 },
   washBubble: { x: 92, y: 130, w: 34, h: 14 },
 };
 
@@ -63,7 +64,8 @@ export function hoverRect(id) {
 }
 
 const dur = (s, kind) =>
-  Math.round(CONFIG.chores[kind].duration * (s.gadgets.robot ? GADGETS.robot.choreFactor : 1));
+  Math.round((kind === 'load' ? CONFIG.chores.dish.loadDuration : CONFIG.chores[kind].duration) *
+    (s.gadgets.robot ? GADGETS.robot.choreFactor : 1));
 
 const fmt = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 
@@ -95,10 +97,19 @@ export function hoverLabel(s, id) {
       const pen = s.kevin.call ? s.kevin.call.remaining * CONFIG.kevin.hangupPenaltyPerMin : 0;
       return `Auflegen (X): Chef-Verdacht +${fmt(pen)} (0,5 pro restlicher Minute)`;
     }
-    case 'dish':
-      return t.dish.open > 0
-        ? `${c.dish.name}: ${dur(s, 'dish')} Min, Haussegen +${c.dish.harmony}`
-        : 'Spülmaschine: gerade nichts zu tun';
+    case 'dish': {
+      const d = t.dish;
+      const pile = d.dirty > 0 ? ` Noch ${d.dirty} ${d.dirty === 1 ? 'Ladung' : 'Ladungen'} dreckiges Geschirr, der Haussegen sinkt.` : '';
+      if (d.open > 0) {
+        if (d.repair) return `${c.dish.name}: ${dur(s, 'dish')} Min.${pile}`;
+        if (d.deadline == null) return `${c.dish.name}: ${dur(s, 'dish')} Min, Haussegen +${c.dish.harmony}.${pile}`;
+        const left = Math.max(0, Math.ceil(d.deadline - s.minute));
+        return `${c.dish.name}: ${dur(s, 'dish')} Min, Haussegen +${c.dish.harmony}. In ${left} Min stapelt sich das Geschirr (-${c.dish.dirtyPenalty} ♥)`;
+      }
+      if (d.runEnd != null) return `Spülmaschine läuft noch ${Math.max(0, Math.ceil(d.runEnd - s.minute))} Min.${pile}`;
+      if (d.pile > 0) return `${c.dish.loadName}: ${dur(s, 'load')} Min, dann läuft sie ${c.dish.runTime} Min.${pile}`;
+      return 'Spülmaschine: gerade nichts zu tun';
+    }
     case 'wash': {
       if (t.wash.open === 0) return 'Waschmaschine: läuft noch, nichts zu tun';
       if (t.wash.stinky) return `${c.wash.name}: Die Wäsche stinkt schon. ${dur(s, 'wash')} Min, Haussegen +${c.wash.harmony}`;
@@ -123,12 +134,17 @@ export function activityLabel(s) {
 function activityText(s) {
   const p = s.player;
   switch (p.activity) {
-    case 'work': return 'Du arbeitest. Der Chef-Verdacht sinkt.';
+    case 'work':
+      return boostActive(s)
+        ? `Du arbeitest hochmotiviert. Der Chef-Verdacht sinkt schneller (bis ${CONFIG.day.startHour + CONFIG.love.boostMinutes / 60} Uhr).`
+        : 'Du arbeitest. Der Chef-Verdacht sinkt.';
     case 'game': return 'Du zockst. Zockpunkte steigen, der Chef-Verdacht auch.';
     case 'call':
       if (s.gadgets.mhm && p.deskMode === 'game') return 'Kevin redet, der Mhm-Bot nickt, du zockst nebenher.';
       return 'Kevin redet und redet. Sieht wenigstens nach Arbeit aus.';
-    case 'chore': return p.chore === 'dish' ? 'Du räumst die Spülmaschine aus …' : 'Du räumst die Waschmaschine aus …';
+    case 'chore':
+      if (p.chore === 'load') return 'Du räumst das dreckige Geschirr ein …';
+      return p.chore === 'dish' ? 'Du räumst die Spülmaschine aus …' : 'Du räumst die Waschmaschine aus …';
     case 'walk': return 'Unterwegs …';
     default: return 'Du stehst herum. Das fällt auf.';
   }

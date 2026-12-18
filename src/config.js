@@ -32,14 +32,27 @@ export const CONFIG = {
   },
 
   chores: {
-    dish: { name: 'Spülmaschine ausräumen', duration: 10, harmony: 5, maxOpen: 1 },
+    // Spülmaschine ist fertig. Wird sie nicht rechtzeitig ausgeräumt, stapelt sich dreckiges Geschirr in der Spüle.
+    dish: {
+      name: 'Spülmaschine ausräumen',
+      duration: 10,
+      harmony: 5,
+      maxOpen: 1,
+      dirtyAfter: 60, // Vorschlag: Spielminuten bis die Frau den Stapel in der Spüle sieht
+      dirtyPenalty: 5, // Vorschlag: Haussegen-Verlust, wenn sie meckert
+      stackLoads: 2, // so viele Ladungen dreckiges Geschirr stehen dann in der Spüle
+      stackDecay: 0.1, // Vorschlag: Haussegen-Verlust pro Minute, bis alles gespült ist
+      loadName: 'Spülmaschine einräumen',
+      loadDuration: 8, // Vorschlag: Einräumen einer Ladung
+      runTime: 30, // Vorschlag: so lange läuft die Spülmaschine
+    },
     // Waschmaschine ist fertig und muss ausgeräumt werden, sonst stinkt die Wäsche
     wash: {
       name: 'Waschmaschine ausräumen',
       duration: 15,
       harmony: 5,
       maxOpen: 1,
-      stinkAfter: 60, // Spielminuten bis die Wäsche stinkt (ca. 13 s auf Normal)
+      stinkAfter: 40, // Spielminuten bis die Wäsche stinkt (ca. 9 s auf Normal)
       stinkPenalty: 10, // Haussegen-Verlust, wenn sie stinkt
     },
   },
@@ -61,6 +74,20 @@ export const CONFIG = {
     declinePenalty: 10, // Wegdrücken oder verpassen
     hangupPenaltyPerMin: 0.5, // früher auflegen, pro restlicher Gesprächsminute
     lineEvery: 3, // alle 3 Spielminuten ein neuer Satz in der Sprechblase
+  },
+
+  // Ab dem Nachmittag vermisst dich die Familie: der Haussegen sinkt langsam (Vorschlag)
+  afternoon: {
+    from: 360, // ab 14:00
+    harmonyPerMin: 1.5 / 60, // 1,5 Punkte pro Spielstunde
+  },
+
+  // Feierabend mit Haussegen 100: kleine Szene, am nächsten Morgen Motivationsschub (Vorschlag)
+  love: {
+    harmony: 100, // so viel Haussegen braucht es um 17 Uhr
+    boostMinutes: 120, // Schub gilt 8:00 bis 10:00
+    workFactor: 1.5, // Arbeiten senkt den Chef-Verdacht 1,5-mal so schnell
+    sceneSeconds: 9, // Länge der Szene in Echtzeit
   },
 
   // Teams-Status: wer zu lange nicht am Laptop sitzt, wird gelb

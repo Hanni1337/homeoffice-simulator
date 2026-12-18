@@ -135,6 +135,26 @@ export function successJingle() {
   play([['C5', 3], ['G5', 3]], { tempo: 0.07, type: 'triangle', vol: 0.12 });
 }
 
+// ---- Spülmaschine nicht ausgeräumt: die Frau meckert (zwei tiefe, abfallende Töne) ----
+export function scold() {
+  if (!ready()) return;
+  tone(330, 0, 0.18, { type: 'square', vol: 0.07, slide: -60 });
+  tone(262, 0.22, 0.32, { type: 'square', vol: 0.07, slide: -80 });
+}
+
+// ---- Feierabend-Szene: sanfte, verliebte Melodie ----
+export function loveMelody() {
+  if (!ready()) return;
+  const lead = [
+    ['E5', 2], ['G5', 2], ['C6', 4], ['B5', 2], ['A5', 2], ['G5', 4],
+    ['F5', 2], ['A5', 2], ['G5', 2], ['E5', 2], ['D5', 6], ['-', 2],
+    ['E5', 2], ['G5', 2], ['C6', 4], ['D6', 2], ['E6', 2], ['C6', 8],
+  ];
+  const bass = [['C3', 8], ['F3', 8], ['D3', 8], ['G3', 8], ['C3', 8], ['G3', 4], ['C3', 8]];
+  play(lead, { tempo: 0.13, type: 'triangle', vol: 0.16 });
+  play(bass, { tempo: 0.13, type: 'sine', vol: 0.18 });
+}
+
 // ---- Schritt: kurzes, dumpfes Klopfen aus gefiltertem Rauschen ----
 let stepFlip = false;
 export function step() {
@@ -171,7 +191,7 @@ function noise(at, dur, vol) {
 
 // ---- Regie: schaut jedes Bild auf den Spielzustand und spielt passende Töne ----
 
-const fresh = () => ({ dish: 0, wash: 0, ring: false, ringAt: 0, dishAt: 0, washAt: 0, choresDone: 0, stepAt: 0 });
+const fresh = () => ({ dish: 0, wash: 0, ring: false, ringAt: 0, dishAt: 0, washAt: 0, choresDone: 0, stepAt: 0, scolds: 0 });
 const last = fresh();
 
 export function resetSoundState() {
@@ -193,7 +213,7 @@ export function updateSound(s, nowMs) {
 
   // Spülmaschine fertig: piept beim Erscheinen, dann alle 8 Sekunden
   const dishOpen = s.tasks.dish.open;
-  const dishBusy = p.activity === 'chore' && p.chore === 'dish';
+  const dishBusy = p.activity === 'chore' && (p.chore === 'dish' || p.chore === 'load');
   if (dishOpen > last.dish || (dishOpen > 0 && !dishBusy && nowMs - last.dishAt > 8000)) {
     dishBeep();
     last.dishAt = nowMs;
@@ -208,6 +228,10 @@ export function updateSound(s, nowMs) {
     last.washAt = nowMs;
   }
   last.wash = washOpen;
+
+  // Frau meckert über das Geschirr
+  if (s.stats.dishScolds > last.scolds) scold();
+  last.scolds = s.stats.dishScolds;
 
   // Ausräumen geschafft
   if (s.stats.choresDone > last.choresDone) successJingle();

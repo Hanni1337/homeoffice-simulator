@@ -2,7 +2,7 @@
 import { PAL, SPRITES, FONT } from './sprites.js';
 import { W, H, FLOOR_Y, FIG_H, OBJECTS, UI, hoverRect, choiceOpen } from './world.js';
 import { CONFIG } from './config.js';
-import { choreDuration } from './activities.js';
+import { choreDuration, choreProgress, boostActive } from './activities.js';
 import { KEVIN_LINES } from './events.js';
 
 const C = {
@@ -398,22 +398,80 @@ function drawKitchen(ctx, s) {
   rect(ctx, '#3c3c3c', 36, 164, 63, 2); // Sockel
 
   // Spülmaschine
-  const dishActive = s.player.activity === 'chore' && s.player.chore === 'dish';
+  const d = s.tasks.dish;
+  const chore = s.player.activity === 'chore' ? s.player.chore : null;
+  const dishActive = chore === 'dish' || chore === 'load';
   rect(ctx, C.steel, 52, 152, 15, 12);
   rect(ctx, C.steelDark, 52, 152, 15, 3);
   rect(ctx, C.steelLight, 53, 156, 13, 1);
   if (dishActive) {
-    // Tür offen: Geschirr sichtbar
+    // Tür offen: Geschirr sichtbar. Beim Ausräumen wird es weniger, beim Einräumen mehr.
     rect(ctx, '#2c2c2c', 52, 155, 15, 9);
     rect(ctx, C.steelDark, 53, 158, 13, 1);
     rect(ctx, C.steelDark, 53, 162, 13, 1);
-    const left = Math.max(0, 1 - s.tasks.dish.progress / choreDuration(s, 'dish'));
+    const prog = Math.min(1, choreProgress(s));
+    const left = chore === 'dish' ? 1 - prog : prog;
     const plates = Math.ceil(left * 5);
-    for (let i = 0; i < plates; i++) rect(ctx, C.white, 54 + i * 2.5, 156, 1, 2);
+    const col = chore === 'load' ? '#c8b48c' : C.white;
+    for (let i = 0; i < plates; i++) rect(ctx, col, 54 + i * 2.5, 156, 1, 2);
     for (let i = 0; i < Math.ceil(left * 4); i++) rect(ctx, C.sofaLight, 55 + i * 3, 160, 2, 2);
   }
-  const dishLed = s.tasks.dish.open > 0 ? (blink ? C.red : '#6c1c1c') : C.green;
+  const running = d.runEnd != null;
+  if (running) {
+    // läuft: kleine Dampfwölkchen am Türspalt
+    for (let i = 0; i < 2; i++) {
+      const ph = (s.anim * 0.7 + i / 2) % 1;
+      ctx.globalAlpha = 0.7 * (1 - ph);
+      rect(ctx, C.white, 55 + i * 6 + Math.round(Math.sin(s.anim * 3 + i) * 1), 151 - ph * 6, 2, 1);
+      ctx.globalAlpha = 1;
+    }
+  }
+  const dishLed = d.open > 0 ? (blink ? C.red : '#6c1c1c') : running ? (blink ? C.orange : '#7c4c1c') : C.green;
   rect(ctx, dishLed, 64, 153, 2, 1);
+
+  drawDirtyPile(ctx, s);
+}
+
+// Dreckiges Geschirr in der Spüle: je mehr Ladungen, desto höher der Stapel
+function drawDirtyPile(ctx, s) {
+  const d = s.tasks.dish;
+  const loading = s.player.activity === 'chore' && s.player.chore === 'load';
+  // beim Einräumen schrumpft der Stapel schon sichtbar
+  const amount = d.pile - (loading ? Math.min(1, choreProgress(s)) : 0);
+  if (amount <= 0) return;
+  const plates = Math.max(1, Math.ceil(amount * 4)); // bis zu 8 Teller
+  const dirt = '#9c6c2c';
+  const base = 147;
+  const top = base - plates * 2;
+  // Tellerstapel mit Umriss, leicht schief
+  for (let i = 0; i < plates; i++) {
+    const y = base - (i + 1) * 2;
+    const x = 69 + (i % 3 === 1 ? 1 : 0) - (i % 4 === 3 ? 1 : 0);
+    rect(ctx, C.ink, x - 1, y, 14, 2);
+    rect(ctx, '#fcfcf0', x, y, 12, 1);
+    rect(ctx, '#b8b4a8', x, y + 1, 12, 1);
+    rect(ctx, dirt, x + 2 + ((i * 5) % 8), y, 2, 1);
+  }
+  rect(ctx, C.ink, 68, top - 1, 14, 1);
+  // Topf obenauf, wenn es richtig viel ist
+  if (amount > 1) {
+    rect(ctx, C.ink, 70, top - 6, 10, 6);
+    rect(ctx, C.steelDark, 71, top - 5, 8, 4);
+    rect(ctx, C.steel, 71, top - 5, 8, 1);
+    rect(ctx, dirt, 72, top - 5, 4, 1);
+    rect(ctx, C.ink, 80, top - 4, 3, 1); // Griff
+  }
+  // dreckige Tasse daneben
+  rect(ctx, C.ink, 83, 141, 6, 7);
+  rect(ctx, C.white, 84, 142, 4, 5);
+  rect(ctx, dirt, 84, 142, 4, 1);
+  rect(ctx, C.ink, 89, 143, 1, 3);
+  // Fliege kreist
+  const a = s.anim * 5;
+  const fx = 75 + Math.round(Math.cos(a) * 7);
+  const fy = top - (amount > 1 ? 10 : 4) + Math.round(Math.sin(a * 1.3) * 2);
+  rect(ctx, C.ink, fx, fy, 1, 1);
+  rect(ctx, '#c8dcf0', fx - 1, fy - 1, 1, 1);
 }
 
 function drawWasher(ctx, s) {
@@ -808,10 +866,25 @@ function drawWorldUI(ctx, s, hover) {
   const blink = Math.floor(s.anim * 2) % 2 === 0;
 
   // Haushalt meldet sich
-  if (s.tasks.dish.open > 0 && !(p.activity === 'chore' && p.chore === 'dish') && blink) {
+  const d = s.tasks.dish;
+  const atDish = p.activity === 'chore' && (p.chore === 'dish' || p.chore === 'load');
+  if (d.open > 0 && !atDish) {
+    const r = UI.dishBubble;
+    if (d.deadline != null) {
+      bubble(ctx, r, 59, 3);
+      drawTextCentered(ctx, 'PIEP!', r.x + r.w / 2, r.y + 2, blink ? C.red : C.ink);
+      const left = (d.deadline - s.minute) / CONFIG.chores.dish.dirtyAfter;
+      bar(ctx, r.x + 3, r.y + 9, r.w - 6, 2, left, left < 0.35 ? C.red : C.orange);
+    } else if (blink) {
+      bubble(ctx, { ...r, y: r.y + 5, h: 9 }, 59, 3);
+      drawTextCentered(ctx, 'PIEP!', r.x + r.w / 2, r.y + 7, C.red);
+    }
+  } else if (d.runEnd != null) {
     const r = UI.dishBubble;
     bubble(ctx, r, 59, 3);
-    drawTextCentered(ctx, 'PIEP!', r.x + r.w / 2, r.y + 2, C.red);
+    drawTextCentered(ctx, 'SPÜLT', r.x + r.w / 2, r.y + 2, C.ink);
+    const done = 1 - (d.runEnd - s.minute) / CONFIG.chores.dish.runTime;
+    bar(ctx, r.x + 3, r.y + 9, r.w - 6, 2, done, C.sofa);
   }
   const w = s.tasks.wash;
   if (w.open > 0 && !(p.activity === 'chore' && p.chore === 'wash')) {
@@ -831,8 +904,12 @@ function drawWorldUI(ctx, s, hover) {
 
   // Fortschritt bei Hausarbeit
   if (p.activity === 'chore' && p.chore) {
-    const t = s.tasks[p.chore];
-    bar(ctx, p.x - 3, 126, 20, 3, t.progress / choreDuration(s, p.chore), C.green);
+    bar(ctx, p.x - 3, 126, 20, 3, choreProgress(s), C.green);
+  }
+
+  // Motivationsschub: kleines Herz über dem Kopf
+  if (boostActive(s) && Math.floor(s.anim * 1.2) % 3 !== 0) {
+    drawSprite(ctx, 'heartSmall', p.x + 6, FLOOR_Y - FIG_H - 4 + (p.pose === 'sit' ? 6 : 0));
   }
 
   // Angenommen, Kevin wartet, bis du am Schreibtisch bist
@@ -992,6 +1069,76 @@ export function drawLogo(cv) {
   g.drawImage(spriteCanvas('sit', false), 48, baseY - 40);
 }
 
+// ---- Feierabend-Szene: Haussegen 100, die Frau kommt nach Hause ----
+
+const ease = (v) => Math.max(0, Math.min(1, v));
+const lerp = (a, b, f) => a + (b - a) * ease(f);
+
+// ein aufsteigendes Herz; age 0–1
+function floatHeart(ctx, x, y, age, big) {
+  if (age < 0 || age > 1) return;
+  ctx.globalAlpha = age > 0.7 ? (1 - age) / 0.3 : 1;
+  drawSprite(ctx, big ? 'heart' : 'heartSmall', Math.round(x + Math.sin(age * 6) * 2), Math.round(y - age * 22));
+  ctx.globalAlpha = 1;
+}
+
+function drawCutscene(ctx, s) {
+  const t = s.cutscene.t;
+  const top = FLOOR_Y - FIG_H + 1;
+
+  // Haustür links geht auf
+  if (t < 3) {
+    rect(ctx, C.ink, 8, 129, 10, 38);
+    rect(ctx, '#fcf0a0', 9, 130, 8, 36);
+  }
+
+  // sie kommt herein
+  const wx = lerp(-4, 148, t / 2.6);
+  const wWalk = t < 2.6 && Math.floor(t * 7) % 2 === 0;
+  drawSprite(ctx, wWalk ? 'wifeWalk' : 'wifeStand', wx, top, false);
+
+  // er steht vom Schreibtisch auf und geht ihr entgegen
+  if (t < 0.8) {
+    drawSprite(ctx, 'sit', 234, top, false);
+  } else {
+    const px = lerp(234, 164, (t - 0.8) / 1.8);
+    const walking = t < 2.6;
+    const frame = walking ? ['walkA', 'stand', 'walkB', 'stand'][Math.floor(t * 7) % 4] : 'stand';
+    drawSprite(ctx, frame, px, top, true);
+  }
+
+  // Begrüßung
+  if (t > 1.2 && t < 3.2) {
+    const bw = textWidth('HALLO SCHATZ!') + 8;
+    const b = { x: Math.round(wx + 7 - bw / 2), y: 118, w: bw, h: 9 };
+    bubble(ctx, b, wx + 9, 3);
+    drawTextCentered(ctx, 'HALLO SCHATZ!', b.x + b.w / 2, b.y + 2, C.ink);
+  }
+
+  // Herzchen zwischen den beiden
+  for (let i = 0; i < 4; i++) floatHeart(ctx, 157 + (i % 2) * 4, 128, (t - 2.8 - i * 0.5) / 1.6, i % 2 === 0);
+
+  // abblenden
+  const dark = ease((t - 4.8) / 1.0) * 0.93;
+  if (dark > 0) {
+    ctx.globalAlpha = dark;
+    rect(ctx, '#05030c', 0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+
+  // im Dunkeln: noch mehr Herzchen
+  for (let i = 0; i < 16; i++) {
+    const start = 5.6 + i * 0.2;
+    const x = 136 + ((i * 37) % 64);
+    const y = 150 + ((i * 13) % 14);
+    floatHeart(ctx, x, y, (t - start) / 1.8, i % 3 !== 1);
+  }
+
+  // Bildunterschrift
+  if (t < 2.4) drawTextCentered(ctx, 'FEIERABEND. SIE KOMMT NACH HAUSE …', 160, 104, C.white, { shadow: C.ink });
+  if (t > 7.6) drawTextCentered(ctx, 'GUTE NACHT ♥', 160, 104, '#fc6c8c', { shadow: C.ink });
+}
+
 // ---- Gesamtbild ----
 
 // view: sichtbarer Ausschnitt (am Handy ohne Himmel und Dach)
@@ -1008,6 +1155,11 @@ export function render(ctx, s, hover, view = { x: 0, y: 0, w: W, h: H }) {
   if (s.gadgets.mhm) drawMhmBot(ctx, s);
   drawChair(ctx);
   drawDesk(ctx, s);
+  if (s.cutscene) {
+    drawEvening(ctx, s);
+    drawCutscene(ctx, s);
+    return;
+  }
   drawPlayer(ctx, s);
   drawEvening(ctx, s);
   if (s.phase === 'playing' && hover && ['desk', 'dish', 'wash'].includes(hover)) drawHover(ctx, hover);

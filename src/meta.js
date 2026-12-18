@@ -26,6 +26,7 @@ function freshJob(number, level) {
     suspicion: CONFIG.start.suspicion,
     harmony: CONFIG.start.harmony,
     points: 0, // Zockpunkte in diesem Job
+    boost: false, // Motivationsschub am nächsten Morgen
   };
 }
 
@@ -70,6 +71,7 @@ export function dayCarry(m) {
     suspicion: m.job.suspicion,
     harmony: m.job.harmony,
     gadgets: m.gadgets,
+    boost: !!m.job.boost,
   };
 }
 
@@ -88,6 +90,7 @@ export function finishDay(m, s) {
   j.points += r.points;
   j.suspicion = Math.round(clamp(s.suspicion + CONFIG.overnight.suspicion, 0, 100));
   j.harmony = Math.round(clamp(s.harmony + CONFIG.overnight.harmony, 0, 100));
+  j.boost = r.loveNight;
   const finishedDay = j.day;
   j.day += 1;
 

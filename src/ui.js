@@ -161,6 +161,15 @@ function careerHtml(c) {
     <div class="ladder" aria-hidden="true">${boxes}</div>`;
 }
 
+// Haussegen 100 zum Feierabend: Motivationsschub am nächsten Morgen
+function loveHtml(r) {
+  if (!r.loveNight) return '';
+  const L = CONFIG.love;
+  const until = CONFIG.day.startHour + L.boostMinutes / 60;
+  const factor = String(L.workFactor).replace('.', ',');
+  return `<div class="promo love">♥ Perfekter Feierabend! Morgen von ${CONFIG.day.startHour} bis ${until} Uhr bist du hochmotiviert: Arbeiten senkt den Chef-Verdacht ${factor}-mal so schnell.</div>`;
+}
+
 const row = (label, value, cls = '') => `<tr><td>${label}</td><td class="num ${cls}">${value}</td></tr>`;
 
 function shopHtml(items, money) {
@@ -250,6 +259,7 @@ export function showDayEnd(r, gaming, shop, onBuy, onNext) {
        ${row('Haussegen', `${r.harmony} <small>→ morgen früh ${r.nextHarmony}</small>`, 'pink')}
        ${row('Gehalt', `+${euro(r.salary)}`)}
      </table>
+     ${loveHtml(r)}
      ${careerHtml(r.career)}
      ${commentHtml(r.gaming)}
      <div class="panels">${boardHtml(gaming)}${shopHtml(shop.items, shop.money)}</div>`,

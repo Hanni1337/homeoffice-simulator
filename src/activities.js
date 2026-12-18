@@ -55,9 +55,10 @@ function arrive(s) {
 
   // Haushalt
   p.pose = 'stand';
-  if (s.tasks[action] && s.tasks[action].open > 0) {
+  const kind = action === 'dish' ? dishChore(s) : s.tasks[action] && s.tasks[action].open > 0 ? action : null;
+  if (kind) {
     p.activity = 'chore';
-    p.chore = action;
+    p.chore = kind;
   } else {
     p.activity = 'idle';
     p.chore = null;
@@ -89,20 +90,44 @@ export function toggleDeskMode(s) {
   return true;
 }
 
-// Dauer einer Haushaltsaufgabe, mit Saugroboter kürzer
+// Dauer einer Haushaltsaufgabe, mit Saugroboter kürzer.
+// 'load' ist das Einräumen von dreckigem Geschirr in die Spülmaschine.
 export function choreDuration(s, kind) {
-  const d = CONFIG.chores[kind].duration;
+  const d = kind === 'load' ? CONFIG.chores.dish.loadDuration : CONFIG.chores[kind].duration;
   return s.gadgets.robot ? d * GADGETS.robot.choreFactor : d;
+}
+
+// Fortschritt der laufenden Haushaltsaufgabe 0–1
+export function choreProgress(s) {
+  const c = s.player.chore;
+  if (!c) return 0;
+  const done = c === 'load' ? s.tasks.dish.loadProgress : s.tasks[c].progress;
+  return done / choreDuration(s, c);
+}
+
+// Darf dreckiges Geschirr in die Maschine? Nur wenn sie leer ist und nicht läuft.
+export function canLoadDish(s) {
+  const d = s.tasks.dish;
+  return d.pile > 0 && d.open === 0 && d.runEnd == null;
+}
+
+// Was gibt es an der Spülmaschine zu tun? 'dish' (ausräumen), 'load' (einräumen) oder nichts
+export function dishChore(s) {
+  if (s.tasks.dish.open > 0) return 'dish';
+  if (canLoadDish(s)) return 'load';
+  return null;
 }
 
 export function clickChore(s, kind) {
   const p = s.player;
   const r = OBJECTS[kind];
-  if (s.tasks[kind].open === 0) {
-    addFloater(s, 'NICHTS ZU TUN', r.x + r.w / 2, r.y - 2, '#fcfcfc');
+  const todo = kind === 'dish' ? dishChore(s) : s.tasks[kind].open > 0 ? kind : null;
+  if (!todo) {
+    const busy = kind === 'dish' && s.tasks.dish.runEnd != null;
+    addFloater(s, busy ? 'LÄUFT NOCH' : 'NICHTS ZU TUN', r.x + r.w / 2, r.y - 2, '#fcfcfc');
     return;
   }
-  if (p.chore === kind || (p.pose === 'walk' && p.pending === kind)) return;
+  if (p.chore === todo || (p.pose === 'walk' && p.pending === kind)) return;
   goTo(s, kind, kind);
 }
 
@@ -113,7 +138,7 @@ export function updateActivity(s, dt) {
   const r = CONFIG.rates;
   switch (p.activity) {
     case 'work':
-      s.suspicion += r.work.suspicion * dt;
+      s.suspicion += r.work.suspicion * (boostActive(s) ? CONFIG.love.workFactor : 1) * dt;
       s.stats.work += dt;
       break;
     case 'game':
@@ -132,22 +157,33 @@ export function updateActivity(s, dt) {
     case 'chore': {
       s.suspicion += r.chore.suspicion * dt;
       s.stats.chore += dt;
+      if (p.chore === 'load') {
+        updateLoading(s, dt);
+        break;
+      }
       const task = s.tasks[p.chore];
       const cfg = CONFIG.chores[p.chore];
       task.progress += dt;
       if (task.progress >= choreDuration(s, p.chore)) {
         task.open -= 1;
         task.progress = 0;
-        s.harmony += cfg.harmony;
         s.stats.choresDone += 1;
-        addFloater(s, `+${cfg.harmony} ♥`, p.x + 7, 122, '#fc6c8c');
-        if (p.chore === 'wash') {
-          task.deadline = null;
-          task.stinky = false;
-        }
+        // Ausräumen nach dem Nachspülen bringt keinen Bonus, das war nur Schadensbegrenzung
+        const bonus = p.chore === 'dish' && task.repair ? 0 : cfg.harmony;
+        s.harmony += bonus;
+        addFloater(s, bonus ? `+${bonus} ♥` : 'SAUBER', p.x + 7, 122, bonus ? '#fc6c8c' : '#fcfcfc');
+        task.deadline = null;
+        if (p.chore === 'wash') task.stinky = false;
+        if (p.chore === 'dish') task.repair = false;
         if (task.open <= 0) {
-          p.activity = 'idle';
-          p.chore = null;
+          // dreckiges Geschirr wartet: gleich weiter einräumen
+          if (p.chore === 'dish' && canLoadDish(s)) {
+            p.chore = 'load';
+            task.loadProgress = 0;
+          } else {
+            p.activity = 'idle';
+            p.chore = null;
+          }
         }
       }
       break;
@@ -156,6 +192,25 @@ export function updateActivity(s, dt) {
       s.suspicion += r.idle.suspicion * dt;
       s.stats.idle += dt;
   }
+}
+
+// Eine Ladung dreckiges Geschirr einräumen, danach läuft die Spülmaschine
+function updateLoading(s, dt) {
+  const p = s.player;
+  const d = s.tasks.dish;
+  d.loadProgress += dt;
+  if (d.loadProgress < choreDuration(s, 'load')) return;
+  d.loadProgress = 0;
+  d.pile -= 1;
+  d.runEnd = s.minute + CONFIG.chores.dish.runTime;
+  addFloater(s, 'LÄUFT!', p.x + 7, 122, '#fcfcfc');
+  p.activity = 'idle';
+  p.chore = null;
+}
+
+// Motivationsschub nach einem perfekten Feierabend: gilt am Morgen
+export function boostActive(s) {
+  return !!s.boost && s.minute < CONFIG.love.boostMinutes;
 }
 
 // ---- Teams-Status ----
@@ -195,7 +250,9 @@ export function openTaskCount(s) {
 
 export function updateTasks(s, dt) {
   s.harmony -= CONFIG.tasks.harmonyDecay * openTaskCount(s) * dt;
+  updateAfternoon(s, dt);
   updateStink(s, dt);
+  updateDirtyDishes(s, dt);
   if (s.minute >= s.nextTaskAt) {
     spawnTask(s);
     s.nextTaskAt += randRange(s.rng, CONFIG.tasks.interval);
@@ -205,7 +262,7 @@ export function updateTasks(s, dt) {
 export function spawnTask(s) {
   if (openTaskCount(s) >= CONFIG.tasks.maxOpen) return false;
   const kinds = Object.keys(CONFIG.chores).filter(
-    (k) => s.tasks[k].open < CONFIG.chores[k].maxOpen,
+    (k) => s.tasks[k].open < CONFIG.chores[k].maxOpen && !(k === 'dish' && dishBusy(s)),
   );
   if (kinds.length === 0) return false;
   const kind = kinds[Math.floor(s.rng() * kinds.length)];
@@ -214,7 +271,60 @@ export function spawnTask(s) {
     s.tasks.wash.deadline = s.minute + CONFIG.chores.wash.stinkAfter;
     s.tasks.wash.stinky = false;
   }
+  if (kind === 'dish') {
+    s.tasks.dish.deadline = s.minute + CONFIG.chores.dish.dirtyAfter;
+    s.tasks.dish.repair = false;
+  }
   return kind;
+}
+
+// Solange Geschirr in der Spüle steht oder die Maschine nachspült, kommt keine neue Spülmaschinen-Aufgabe
+function dishBusy(s) {
+  const d = s.tasks.dish;
+  return d.dirty > 0 || d.runEnd != null;
+}
+
+// Ab dem Nachmittag sinkt der Haussegen langsam, du musst aktiv etwas für die Familie tun
+function updateAfternoon(s, dt) {
+  const a = CONFIG.afternoon;
+  if (s.minute < a.from) return;
+  if (!s.afternoonShown) {
+    s.afternoonShown = true;
+    addFloater(s, 'NACHMITTAG: FAMILIE WARTET ♥', 160, 140, '#fc6c8c');
+  }
+  s.harmony -= a.harmonyPerMin * dt;
+}
+
+// Spülmaschine nicht rechtzeitig ausgeräumt: dreckiges Geschirr stapelt sich in der Spüle.
+// Erst wenn alle Ladungen durchgespült sind, hört der Haussegen auf zu sinken.
+function updateDirtyDishes(s, dt) {
+  const d = s.tasks.dish;
+  const cfg = CONFIG.chores.dish;
+  const p = s.player;
+
+  if (d.open > 0 && d.deadline != null && d.dirty === 0) {
+    if (p.activity === 'chore' && p.chore === 'dish') {
+      d.deadline += dt; // während du ausräumst, steht die Frist still
+    } else if (s.minute >= d.deadline) {
+      d.deadline = null;
+      d.pile = cfg.stackLoads;
+      d.dirty = cfg.stackLoads;
+      s.harmony -= cfg.dirtyPenalty;
+      s.stats.dishScolds += 1;
+      addFloater(s, `SCHATZ! DIE SPÜLE! -${cfg.dirtyPenalty} ♥`, 80, 124, '#fc6c8c');
+    }
+  }
+
+  if (d.runEnd != null && s.minute >= d.runEnd) {
+    // eine Ladung ist durch: ausräumen, ohne Frist
+    d.runEnd = null;
+    d.dirty -= 1;
+    d.open += 1;
+    d.repair = true;
+    if (d.dirty <= 0) addFloater(s, 'SPÜLE LEER!', 80, 124, '#7cdc5c');
+  }
+
+  if (d.dirty > 0) s.harmony -= cfg.stackDecay * dt;
 }
 
 // Fertige Wäsche fängt an zu stinken, wenn sie zu lange in der Maschine liegt.

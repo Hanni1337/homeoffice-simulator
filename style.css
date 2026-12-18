@@ -612,3 +612,4 @@ body.compact #rotate-hint { position: fixed !important; z-index: 20 !important; 
 .ladder span { width: 26px; height: 12px; background: #a8a8a8; border: 2px solid; border-color: var(--dark) var(--light) var(--light) var(--dark); }
 .ladder span.done { background: #fce454; }
 .promo { text-align: center; font-weight: bold; color: #fce454; background: #2c1c4c; padding: 4px; margin-top: 6px; }
+.promo.love { color: #fc8ca4; background: #3c1430; }

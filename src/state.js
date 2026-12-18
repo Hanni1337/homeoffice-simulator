@@ -15,6 +15,9 @@ export function createState(rng = Math.random, carry = {}) {
     day: carry.day ?? 1,
     level: carry.level ?? 0, // Karrierestufe, Index in CAREER
     gadgets: { ...(carry.gadgets || {}) },
+    boost: !!carry.boost, // Motivationsschub nach perfektem Feierabend gestern
+    afternoonShown: false,
+    cutscene: null, // { t } während der Feierabend-Szene
 
     suspicion: carry.suspicion ?? CONFIG.start.suspicion,
     harmony: carry.harmony ?? CONFIG.start.harmony,
@@ -36,7 +39,9 @@ export function createState(rng = Math.random, carry = {}) {
     },
 
     tasks: {
-      dish: { open: 0, progress: 0 },
+      // pile: Ladungen dreckiges Geschirr in der Spüle, dirty: noch nicht gespülte Ladungen,
+      // runEnd: Spielminute, zu der die Maschine fertig ist (null = läuft nicht)
+      dish: { open: 0, progress: 0, deadline: null, repair: false, pile: 0, dirty: 0, runEnd: null, loadProgress: 0 },
       wash: { open: 0, progress: 0, deadline: null, stinky: false },
     },
     nextTaskAt: firstTaskTime(rng),
@@ -51,7 +56,7 @@ export function createState(rng = Math.random, carry = {}) {
       hungUp: 0,
     },
 
-    stats: { work: 0, game: 0, chore: 0, call: 0, idle: 0, choresDone: 0 },
+    stats: { work: 0, game: 0, chore: 0, call: 0, idle: 0, choresDone: 0, dishScolds: 0 },
     floaters: [],
     anim: 0, // Echtzeit-Sekunden für Animationen, steht bei Pause
     endReason: null,
@@ -114,6 +119,7 @@ export function dayResult(s) {
     suspicion: Math.round(s.suspicion),
     harmony: Math.round(s.harmony),
   };
+  r.loveNight = r.harmony >= CONFIG.love.harmony;
   const t = TITLES.find((x) => x.when(r));
   return { ...r, title: t.title, text: t.text };
 }

@@ -12,7 +12,7 @@ import {
 import {
   initUI, updateUI, setStatus, showIntro, showResetConfirm, showDayEnd, showJobLost, setMuteButton,
 } from './ui.js';
-import { unlock, startMelody, updateSound, resetSoundState, isMuted, setMuted } from './sound.js';
+import { unlock, startMelody, loveMelody, updateSound, resetSoundState, isMuted, setMuted } from './sound.js';
 
 // Die ganze Szene wird in einen 320×200-Puffer gezeichnet,
 // der sichtbare Canvas zeigt davon einen Ausschnitt (am Handy ohne Himmel und Dach).
@@ -153,6 +153,7 @@ function startDay() {
   s.paused = false;
   shownPhase = 'playing';
   lastTime = performance.now();
+  if (s.boost) addFloater(s, 'HOCHMOTIVIERT! ♥', s.player.x + 9, 112, '#fc6c8c');
 }
 
 function openIntro() {
@@ -214,7 +215,14 @@ function handlePhaseChange() {
   shownPhase = s.phase;
   hover = null;
   if (s.phase === 'dayEnd') {
-    openDayEnd(finishDay(meta, s));
+    const r = finishDay(meta, s);
+    if (r.loveNight) {
+      // Haussegen 100: erst die kleine Szene, dann das Feierabend-Fenster
+      s.cutscene = { t: 0, done: () => openDayEnd(r) };
+      loveMelody();
+    } else {
+      openDayEnd(r);
+    }
   } else if (s.phase === 'gameOver') {
     openJobLost(GAME_OVER[s.endReason], loseJob(meta, s, s.endReason));
   }
@@ -269,7 +277,19 @@ canvas.addEventListener('mouseleave', () => {
   hover = null;
 });
 
+// Feierabend-Szene beenden (Klick, Taste oder Zeit abgelaufen)
+function endCutscene() {
+  const c = s.cutscene;
+  if (!c) return;
+  s.cutscene = null;
+  c.done();
+}
+
 canvas.addEventListener('click', (e) => {
+  if (s.cutscene) {
+    endCutscene();
+    return;
+  }
   if (s.phase !== 'playing') return;
   const { x, y } = canvasPos(e);
   const hit = hitTest(s, x, y, isTouch ? TOUCH_PAD : 0);
@@ -300,6 +320,11 @@ function act(hit) {
 }
 
 window.addEventListener('keydown', (e) => {
+  if (s.cutscene && [' ', 'Enter', 'Escape'].includes(e.key)) {
+    e.preventDefault();
+    endCutscene();
+    return;
+  }
   if (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return;
   if (e.key === ' ') {
     e.preventDefault();
@@ -333,6 +358,11 @@ function frame(now) {
     advance(s, realMs / CONFIG.speeds[s.speed]);
     s.anim += realMs / 1000;
   }
+  if (s.cutscene) {
+    s.cutscene.t += realMs / 1000;
+    s.anim += realMs / 1000;
+    if (s.cutscene.t >= CONFIG.love.sceneSeconds) endCutscene();
+  }
   // Rückmeldungen laufen auch in der Pause ab
   for (const f of s.floaters) f.age += realMs / 1000;
   s.floaters = s.floaters.filter((f) => f.age < 1.6);
@@ -345,7 +375,9 @@ function frame(now) {
   updateUI(s, meta, rankOf(meta.rankPoints).name, careerInfo(meta.job.level).name);
   const tapText = tapInfo && now < tapInfo.until ? tapInfo.text : null;
   setStatus(
-    s.phase === 'playing'
+    s.cutscene
+      ? (isTouch ? 'Tippen' : 'Klicken') + ' zum Überspringen'
+      : s.phase === 'playing'
       ? (hover && hoverLabel(s, hover)) || tapText || activityLabel(s) + (s.paused ? '  (Pause)' : '')
       : '',
   );

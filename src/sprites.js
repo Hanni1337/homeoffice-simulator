@@ -27,6 +27,11 @@ export const PAL = {
   x: '#d4743c', // Terrakotta
   X: '#9c4c1c',
   c: '#ece4cc',
+  H: '#a8441c', // Haare der Frau
+  L: '#fc6c8c', // Herz
+  l: '#c83c64',
+  d: '#8c3ca8', // Kleid der Frau
+  D: '#5c2478',
 };
 
 // ---- Spielfigur (schaut nach rechts, wird für links gespiegelt) ----
@@ -117,6 +122,65 @@ const SIT = [
   '............oooo..',
   '............ooooo.',
 ];
+
+// ---- Ehefrau (schaut nach rechts, lange Haare, Kleid) ----
+
+const W_HEAD = [
+  '.....HHHHH....',
+  '...HHHHHHHHH..',
+  '..HHHHHHHHHHH.',
+  '..HHHHHHHssss.',
+  '..HHHHHssssss.',
+  '..HHHHSssskss.',
+  '..HHHHSsssssss',
+  '..HHHHsssssrs.',
+  '..HHHHsssssS..',
+  '..HHH.ssssss..',
+  '..HHH..SSS....',
+];
+
+const W_TORSO = [
+  '..HHHddddd....',
+  '..HHdddddddd..',
+  '..HHdddddddd..',
+  '..HH.dDDdddd..',
+  '.....dDDdddd..',
+  '.....dDDdddd..',
+  '.....dDDdddd..',
+  '.....dDDdddd..',
+  '.....dDDdddd..',
+  '....ddDDdddd..',
+  '....ddSSdddd..',
+  '....ddSSdddd..',
+  '...dddddddddd.',
+];
+
+const W_SKIRT = [
+  '...dddddddddd.',
+  '...ddddDdddddd',
+  '..dddddDdddddd',
+  '..ddddddDddddd',
+  '..dddddddDdddd',
+  '..DDDDDDDDDDDD',
+];
+
+const W_LEGS_STAND = [...Array(8).fill('......ss.ss...'), '.....ooo.ooo..', '.....ooo.oooo.'];
+const W_LEGS_WALK = [
+  '......ss..ss..',
+  '.....ss...ss..',
+  '.....ss....ss.',
+  '....ss.....ss.',
+  '....ss......ss',
+  '...ss.......ss',
+  '...ss.......ss',
+  '..ss........ss',
+  '.ooo.......ooo',
+  'oooo.......ooo',
+];
+
+// Herzchen für die Feierabend-Szene
+const HEART = ['.LL.LL.', 'LLLLLLL', 'LLLLLlL', '.LLLll.', '..Ll...', '...l...'];
+const HEART_SMALL = ['L.L', 'LLL', '.L.'];
 
 // ---- Gegenstände ----
 
@@ -227,6 +291,10 @@ export const SPRITES = {
   walkA: [...HEAD, ...TORSO, ...LEGS_WALK],
   walkB: [...HEAD, ...TORSO, ...swapLegs(LEGS_WALK)],
   sit: SIT,
+  wifeStand: [...W_HEAD, ...W_TORSO, ...W_SKIRT, ...W_LEGS_STAND],
+  wifeWalk: [...W_HEAD, ...W_TORSO, ...W_SKIRT, ...W_LEGS_WALK],
+  heart: HEART,
+  heartSmall: HEART_SMALL,
   phone: PHONE,
   phoneRing: PHONE_RING,
   basket: BASKET,
