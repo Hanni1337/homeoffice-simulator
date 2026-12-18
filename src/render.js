@@ -2,8 +2,8 @@
 import { PAL, SPRITES, FONT } from './sprites.js';
 import { W, H, FLOOR_Y, FIG_H, OBJECTS, UI, hoverRect, choiceOpen } from './world.js';
 import { CONFIG } from './config.js';
-import { choreDuration, choreProgress, boostActive } from './activities.js';
-import { KEVIN_LINES } from './events.js';
+import { choreDuration, choreProgress, boostActive, offline, fixProgress } from './activities.js';
+import { KEVIN_LINES, headingToDoor } from './events.js';
 
 const C = {
   ink: '#1c1c1c',
@@ -347,6 +347,8 @@ function drawKitchen(ctx, s) {
   rect(ctx, C.red, 22, 128, 2, 2); // Magnete
   rect(ctx, C.sofa, 26, 131, 2, 2);
 
+  drawRouter(ctx, s);
+
   // Oberschränke
   rect(ctx, C.ink, 35, 105, 65, 22);
   for (let i = 0; i < 3; i++) {
@@ -430,6 +432,61 @@ function drawKitchen(ctx, s) {
   rect(ctx, dishLed, 64, 153, 2, 1);
 
   drawDirtyPile(ctx, s);
+}
+
+// Router auf dem Kühlschrank: Lämpchen grün, ohne WLAN rot blinkend, beim Neustart erst aus, dann orange
+function drawRouter(ctx, s) {
+  const fixing = s.player.activity === 'fix' && s.player.fix === 'router';
+  rect(ctx, C.ink, 19, 116, 2, 2); // Antennen
+  rect(ctx, C.ink, 30, 115, 2, 3);
+  rect(ctx, C.ink, 19, 113, 1, 4);
+  rect(ctx, C.ink, 31, 112, 1, 4);
+  rect(ctx, C.ink, 18, 118, 16, 5);
+  rect(ctx, '#e8e8ec', 19, 119, 14, 3);
+  rect(ctx, '#b8b8c0', 19, 121, 14, 1);
+  const blink = Math.floor(s.anim * 3) % 2 === 0;
+  for (let i = 0; i < 4; i++) {
+    let col = C.green;
+    if (fixing) {
+      const prog = fixProgress(s);
+      col = prog < 0.5 ? '#3c3c3c' : prog * 4 > i + 2 ? C.orange : '#3c3c3c';
+    } else if (offline(s)) {
+      col = i === 3 ? (blink ? C.red : '#5c1c1c') : i === 0 ? C.green : '#3c3c3c';
+    } else if (i > 0 && Math.floor(s.anim * 6 + i * 1.7) % 3 === 0) {
+      col = '#1c7c24'; // flackert beim Datenverkehr
+    }
+    rect(ctx, col, 21 + i * 3, 119, 2, 1);
+  }
+  // beim Neustart hängt der Stecker kurz in der Luft
+  if (fixing && fixProgress(s) < 0.5) {
+    rect(ctx, C.ink, 34, 119, 3, 1);
+    rect(ctx, C.ink, 36, 119, 1, 4);
+  }
+}
+
+// Haustür links: geschlossen, solange der Bote klingelt; offen mit Bote, während du das Paket annimmst
+function drawDoor(ctx, s) {
+  const pc = s.parcel;
+  if (!pc.ring) return;
+  const atDoor = s.player.activity === 'fix' && s.player.fix === 'door';
+  if (!atDoor) {
+    const shake = Math.floor(s.anim * 8) % 6 === 0 ? 1 : 0; // es klopft
+    rect(ctx, C.ink, 8, 129, 10, 38);
+    rect(ctx, C.woodDark, 9, 130, 8, 36);
+    rect(ctx, C.wood, 10 + shake, 132, 6, 14);
+    rect(ctx, C.wood, 10 + shake, 149, 6, 15);
+    rect(ctx, C.yellow, 15, 148, 1, 2); // Klinke
+    return;
+  }
+  rect(ctx, C.ink, 8, 129, 10, 38);
+  rect(ctx, '#fcf0a0', 9, 130, 8, 36);
+  const top = FLOOR_Y - FIG_H + 1;
+  drawSprite(ctx, 'courier', 12, top, false);
+  // Paket in den Händen
+  rect(ctx, C.ink, 21, 148, 12, 8);
+  rect(ctx, C.box, 22, 149, 10, 6);
+  rect(ctx, C.boxDark, 22, 149, 10, 1);
+  rect(ctx, C.paperStripe, 26, 149, 1, 6); // Klebeband
 }
 
 // Dreckiges Geschirr in der Spüle: je mehr Ladungen, desto höher der Stapel
@@ -759,9 +816,10 @@ function drawDesk(ctx, s) {
 // Was zeigt der Laptop? Mit zweitem Monitor läuft das Spiel dort, der Laptop zeigt Arbeit.
 function laptopContent(s) {
   const p = s.player;
-  if (p.pose !== 'sit') return 'saver';
+  if (p.pose !== 'sit') return offline(s) ? 'offline' : 'saver';
   const gaming = p.deskMode === 'game';
   if (s.kevin.call && !(s.gadgets.mhm && gaming)) return 'call';
+  if (offline(s)) return 'offline';
   if (gaming && !s.gadgets.monitor) return 'game';
   return 'work';
 }
@@ -771,13 +829,33 @@ function monitorContent(s) {
   if (p.pose !== 'sit') return 'saver';
   if (p.deskMode !== 'game') return 'off';
   if (s.kevin.call && !s.gadgets.mhm) return 'off';
-  return 'game';
+  return offline(s) ? 'offline' : 'game';
 }
 
 function drawScreen(ctx, s, r, content) {
   const a = s.anim;
   if (content === 'off') {
     rect(ctx, '#101418', r.x, r.y, r.w, r.h);
+    return;
+  }
+  if (content === 'offline') {
+    // kein Netz: WLAN-Symbol mit rotem Kreuz, daneben dreht sich der Ladekreis
+    rect(ctx, '#202830', r.x, r.y, r.w, r.h);
+    const icon = ['.#####.', '#.....#', '..###..', '.#...#.', '...#...'];
+    const ix = r.x + 2;
+    const iy = r.y + 3;
+    icon.forEach((row, y) => [...row].forEach((c, x) => c === '#' && rect(ctx, '#8c9cac', ix + x, iy + y, 1, 1)));
+    if (Math.floor(a * 3) % 2 === 0) {
+      for (let i = 0; i < 3; i++) {
+        rect(ctx, C.red, ix + 4 + i, iy + 3 + i, 1, 1);
+        rect(ctx, C.red, ix + 6 - i, iy + 3 + i, 1, 1);
+      }
+    }
+    const cx = r.x + 14;
+    const cy = r.y + 5;
+    const pts = [[0, -2], [2, 0], [0, 2], [-2, 0]];
+    const on = Math.floor(a * 6) % 4;
+    pts.forEach(([dx, dy], i) => rect(ctx, i === on ? C.white : '#4c5c6c', cx + dx, cy + dy, 1, 1));
     return;
   }
   if (content === 'call') {
@@ -848,7 +926,7 @@ function drawPlayer(ctx, s) {
     drawSprite(ctx, frame, p.x, top, flip);
     return;
   }
-  const bob = p.activity === 'chore' && Math.floor(s.anim * 3) % 2 === 0 ? 1 : 0;
+  const bob = (p.activity === 'chore' || p.activity === 'fix') && Math.floor(s.anim * 3) % 2 === 0 ? 1 : 0;
   drawSprite(ctx, 'stand', p.x, top + bob, flip);
 }
 
@@ -902,9 +980,32 @@ function drawWorldUI(ctx, s, hover) {
     }
   }
 
-  // Fortschritt bei Hausarbeit
+  // Fortschritt bei Hausarbeit, Router-Neustart und Paket
   if (p.activity === 'chore' && p.chore) {
     bar(ctx, p.x - 3, 126, 20, 3, choreProgress(s), C.green);
+  }
+  if (p.activity === 'fix' && p.fix) {
+    bar(ctx, p.x - 3, 126, 20, 3, fixProgress(s), C.green);
+  }
+
+  // WLAN weg: Router meldet sich
+  if (offline(s) && !(p.activity === 'fix' && p.fix === 'router')) {
+    const r = UI.routerBubble;
+    bubble(ctx, r, 26, 3);
+    drawTextCentered(ctx, 'WLAN WEG!', r.x + r.w / 2, r.y + 2, blink ? C.red : C.ink);
+  }
+
+  // Paketbote klingelt
+  const pc = s.parcel;
+  if (pc.ring && !(p.activity === 'fix' && p.fix === 'door')) {
+    const r = UI.doorBubble;
+    bubble(ctx, r, 18, 3);
+    const ding = Math.floor(s.anim * 2) % 2 === 0;
+    drawTextCentered(ctx, 'DING', r.x + r.w / 2, r.y + 2, ding ? C.red : C.ink);
+    drawTextCentered(ctx, 'DONG!', r.x + r.w / 2, r.y + 8, ding ? C.ink : C.red);
+    const coming = headingToDoor(s);
+    const left = coming ? 1 : (pc.ring.end - s.minute) / CONFIG.parcel.waitTime;
+    bar(ctx, r.x + 3, r.y + 14, r.w - 6, 1, left, coming ? C.sofa : left < 0.35 ? C.red : C.orange);
   }
 
   // Motivationsschub: kleines Herz über dem Kopf
@@ -1151,6 +1252,7 @@ export function render(ctx, s, hover, view = { x: 0, y: 0, w: W, h: H }) {
   drawKitchen(ctx, s);
   drawWasher(ctx, s);
   drawLiving(ctx, s);
+  drawDoor(ctx, s);
   if (s.gadgets.robot) drawRobot(ctx, s);
   if (s.gadgets.mhm) drawMhmBot(ctx, s);
   drawChair(ctx);
@@ -1162,7 +1264,7 @@ export function render(ctx, s, hover, view = { x: 0, y: 0, w: W, h: H }) {
   }
   drawPlayer(ctx, s);
   drawEvening(ctx, s);
-  if (s.phase === 'playing' && hover && ['desk', 'dish', 'wash'].includes(hover)) drawHover(ctx, hover);
+  if (s.phase === 'playing' && hover && ['desk', 'dish', 'wash', 'router', 'door'].includes(hover)) drawHover(ctx, hover);
   drawWorldUI(ctx, s, hover);
   drawFloaters(ctx, s);
   if (s.phase === 'playing' && s.paused) drawPause(ctx, view);

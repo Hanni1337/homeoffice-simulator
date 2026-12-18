@@ -17,18 +17,73 @@ export const KEVIN_LINES = [
   'NA JEDENFALLS …',
 ];
 
-// Anrufzeiten für einen Tag, mit Mindestabstand
-export function makeKevinSchedule(rng) {
-  const count = randRange(rng, K.calls);
+// Zeitpunkte für eine Störung an einem Tag, mit Mindestabstand
+export function makeSchedule(rng, count, { earliest, latest, minGap }) {
+  if (count <= 0) return [];
   for (let attempt = 0; attempt < 500; attempt++) {
     const times = Array.from({ length: count }, () =>
-      Math.round(K.earliest + rng() * (K.latest - K.earliest)),
+      Math.round(earliest + rng() * (latest - earliest)),
     ).sort((a, b) => a - b);
-    if (times.every((t, i) => i === 0 || t - times[i - 1] >= K.minGap)) return times;
+    if (times.every((t, i) => i === 0 || t - times[i - 1] >= minGap)) return times;
   }
   // Rückfall: gleichmäßig verteilt
-  const step = (K.latest - K.earliest) / count;
-  return Array.from({ length: count }, (_, i) => Math.round(K.earliest + step * (i + 0.5)));
+  const step = (latest - earliest) / count;
+  return Array.from({ length: count }, (_, i) => Math.round(earliest + step * (i + 0.5)));
+}
+
+export function makeKevinSchedule(rng) {
+  return makeSchedule(rng, randRange(rng, K.calls), K);
+}
+
+// ---- WLAN fällt aus ----
+
+const WF = CONFIG.wifi;
+
+export function makeWifiState(rng) {
+  return { schedule: makeSchedule(rng, randRange(rng, WF.count), WF), down: false, progress: 0, outages: 0 };
+}
+
+export function updateWifi(s) {
+  const w = s.wifi;
+  if (!w.down && w.schedule.length > 0 && s.minute >= w.schedule[0]) {
+    w.schedule.shift();
+    w.down = true;
+    w.progress = 0;
+    w.outages += 1;
+    addFloater(s, 'WLAN WEG!', 160, 124, '#fc5454');
+  }
+}
+
+// ---- Paketbote klingelt ----
+
+const PC = CONFIG.parcel;
+
+export function makeParcelState(rng) {
+  return { schedule: makeSchedule(rng, randRange(rng, PC.count), PC), ring: null, progress: 0, missed: 0, received: 0 };
+}
+
+// Ist die Figur auf dem Weg zur Tür oder schon dort? Dann wartet der Bote.
+export const headingToDoor = (s) =>
+  (s.player.pose === 'walk' && s.player.pending === 'door') ||
+  (s.player.activity === 'fix' && s.player.fix === 'door');
+
+export function updateParcel(s) {
+  const pc = s.parcel;
+  if (pc.ring) {
+    if (!headingToDoor(s) && s.minute >= pc.ring.end) {
+      pc.ring = null;
+      pc.progress = 0;
+      pc.missed += 1;
+      s.harmony -= PC.missPenalty;
+      addFloater(s, `PAKET VERPASST! -${PC.missPenalty} ♥`, 60, 124, '#fc6c8c');
+    }
+    return;
+  }
+  if (pc.schedule.length > 0 && s.minute >= pc.schedule[0]) {
+    pc.schedule.shift();
+    pc.ring = { start: s.minute, end: s.minute + PC.waitTime };
+    pc.progress = 0;
+  }
 }
 
 export function updateKevin(s, dt) {

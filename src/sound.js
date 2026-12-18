@@ -147,6 +147,23 @@ export function scold() {
   tone(262, 0.22, 0.32, { type: 'square', vol: 0.07, slide: -80 });
 }
 
+// ---- Türklingel: klassisches Ding-Dong ----
+export function doorbell() {
+  if (!ready()) return;
+  tone(hz('E5'), 0, 0.5, { type: 'triangle', vol: 0.22 });
+  tone(hz('C5'), 0.45, 0.8, { type: 'triangle', vol: 0.22 });
+  tone(hz('E6'), 0, 0.12, { type: 'sine', vol: 0.05 });
+  tone(hz('C6'), 0.45, 0.12, { type: 'sine', vol: 0.05 });
+}
+
+// ---- WLAN weg: abstürzender Fehlerton ----
+export function wifiDown() {
+  if (!ready()) return;
+  tone(880, 0, 0.12, { type: 'square', vol: 0.06 });
+  tone(660, 0.14, 0.12, { type: 'square', vol: 0.06 });
+  tone(440, 0.28, 0.45, { type: 'square', vol: 0.06, slide: -260 });
+}
+
 // ---- Feierabend-Szene: sanfte, verliebte Melodie ----
 export function loveMelody() {
   if (!ready()) return;
@@ -196,7 +213,10 @@ function noise(at, dur, vol) {
 
 // ---- Regie: schaut jedes Bild auf den Spielzustand und spielt passende Töne ----
 
-const fresh = () => ({ dish: 0, wash: 0, ring: false, ringAt: 0, dishAt: 0, washAt: 0, choresDone: 0, stepAt: 0, scolds: 0, goal: false });
+const fresh = () => ({
+  dish: 0, wash: 0, ring: false, ringAt: 0, dishAt: 0, washAt: 0, choresDone: 0, stepAt: 0, scolds: 0, goal: false,
+  bell: false, bellAt: 0, outages: 0, fixes: 0, parcelMissed: 0,
+});
 const last = fresh();
 
 export function resetSoundState() {
@@ -234,9 +254,26 @@ export function updateSound(s, nowMs) {
   }
   last.wash = washOpen;
 
-  // Frau meckert über das Geschirr
-  if (s.stats.dishScolds > last.scolds) scold();
+  // Frau meckert über das Geschirr oder das verpasste Paket
+  if (s.stats.dishScolds > last.scolds || s.parcel.missed > last.parcelMissed) scold();
   last.scolds = s.stats.dishScolds;
+  last.parcelMissed = s.parcel.missed;
+
+  // Paketbote klingelt: sofort, dann alle 3 Sekunden, bis du losgehst
+  const bell = !!s.parcel.ring && !(p.pending === 'door' || p.fix === 'door');
+  if (bell && (!last.bell || nowMs - last.bellAt > 3000)) {
+    doorbell();
+    last.bellAt = nowMs;
+  }
+  last.bell = bell;
+
+  // WLAN fällt aus
+  if (s.wifi.outages > last.outages) wifiDown();
+  last.outages = s.wifi.outages;
+
+  // Router neu gestartet oder Paket angenommen
+  if (s.stats.fixes > last.fixes) successJingle();
+  last.fixes = s.stats.fixes;
 
   // Tagesziel der Freunde geschafft
   if (s.goalReached && !last.goal) successJingle();

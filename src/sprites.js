@@ -286,7 +286,19 @@ const MUG = ['cccc.', 'cRRcc', 'cRRck', 'cRRcc', 'cccc.'];
 const JIGGLER = ['kkkkkkk', 'kGrGGGk', 'kkkkkkk'];
 const MOUSE = ['.kkk.', 'kgggk', 'kgwgk'];
 
+// Paketbote: gleiche Figur, rote Kappe mit Schirm, braune Uniform
+const recolor = (rows, map) => rows.map((r) => [...r].map((c) => map[c] || c).join(''));
+const COURIER_HEAD = [
+  '.....rrrrr....',
+  '...rrrrrrrrr..',
+  '..RRRRRRRRRRRR',
+  ...HEAD.slice(3),
+];
+const UNIFORM = { t: 'n', T: 'N', P: 'X', p: 'N' };
+const COURIER = [...COURIER_HEAD, ...recolor(TORSO, UNIFORM), ...recolor(LEGS_STAND, UNIFORM)];
+
 export const SPRITES = {
+  courier: COURIER,
   stand: [...HEAD, ...TORSO, ...LEGS_STAND],
   walkA: [...HEAD, ...TORSO, ...LEGS_WALK],
   walkB: [...HEAD, ...TORSO, ...swapLegs(LEGS_WALK)],

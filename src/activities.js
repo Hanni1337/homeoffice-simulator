@@ -21,6 +21,7 @@ export function goTo(s, spot, action) {
   p.pose = 'walk';
   p.activity = 'walk';
   p.chore = null;
+  p.fix = null;
   p.facing = target.x > p.x ? 1 : -1;
 }
 
@@ -53,8 +54,18 @@ function arrive(s) {
     return;
   }
 
-  // Haushalt
   p.pose = 'stand';
+
+  // Störungen: Router neu starten, Paket an der Tür annehmen
+  if (action === 'router' || action === 'door') {
+    const todo = action === 'router' ? s.wifi.down : !!s.parcel.ring;
+    p.chore = null;
+    p.fix = todo ? action : null;
+    p.activity = todo ? 'fix' : 'idle';
+    return;
+  }
+
+  // Haushalt
   const kind = action === 'dish' ? dishChore(s) : s.tasks[action] && s.tasks[action].open > 0 ? action : null;
   if (kind) {
     p.activity = 'chore';
@@ -131,6 +142,51 @@ export function clickChore(s, kind) {
   goTo(s, kind, kind);
 }
 
+// ---- Störungen: Router und Haustür ----
+
+export const offline = (s) => !!(s.wifi && s.wifi.down);
+
+export function fixDuration(kind) {
+  return kind === 'router' ? CONFIG.wifi.fixTime : CONFIG.parcel.signTime;
+}
+
+// Fortschritt beim Router-Neustart oder Paket-Annehmen 0–1
+export function fixProgress(s) {
+  const f = s.player.fix;
+  if (!f) return 0;
+  return (f === 'router' ? s.wifi.progress : s.parcel.progress) / fixDuration(f);
+}
+
+export function clickFix(s, kind) {
+  const p = s.player;
+  if ((p.activity === 'fix' && p.fix === kind) || (p.pose === 'walk' && p.pending === kind)) return;
+  goTo(s, kind, kind);
+  if (kind === 'door') addFloater(s, 'KOMME SCHON!', p.x + 7, 118, '#fcfcfc');
+}
+
+function updateFix(s, dt) {
+  const p = s.player;
+  if (p.fix === 'router') {
+    const w = s.wifi;
+    w.progress += dt;
+    if (w.progress < fixDuration('router')) return;
+    w.down = false;
+    w.progress = 0;
+    addFloater(s, 'WLAN IST ZURÜCK!', p.x + 7, 116, '#54fc54');
+  } else {
+    const pc = s.parcel;
+    pc.progress += dt;
+    if (pc.progress < fixDuration('door')) return;
+    pc.ring = null;
+    pc.progress = 0;
+    pc.received += 1;
+    addFloater(s, 'PAKET DA!', p.x + 7, 116, '#fcfcfc');
+  }
+  s.stats.fixes += 1;
+  p.activity = 'idle';
+  p.fix = null;
+}
+
 // ---- Tätigkeiten pro Spielminute ----
 
 export function updateActivity(s, dt) {
@@ -138,10 +194,21 @@ export function updateActivity(s, dt) {
   const r = CONFIG.rates;
   switch (p.activity) {
     case 'work':
+      if (offline(s)) {
+        // ohne WLAN geht am Laptop nichts, du sitzt nur herum
+        s.suspicion += r.idle.suspicion * dt;
+        s.stats.idle += dt;
+        break;
+      }
       s.suspicion += r.work.suspicion * (boostActive(s) ? CONFIG.love.workFactor : 1) * dt;
       s.stats.work += dt;
       break;
     case 'game':
+      if (offline(s)) {
+        s.suspicion += r.idle.suspicion * dt;
+        s.stats.idle += dt;
+        break;
+      }
       s.suspicion += (s.gadgets.monitor ? GADGETS.monitor.gameSuspicion : r.game.suspicion) * dt;
       s.points += r.game.points * dt;
       s.stats.game += dt;
@@ -150,9 +217,14 @@ export function updateActivity(s, dt) {
       s.suspicion += r.call.suspicion * dt;
       s.stats.call += dt;
       // mit Mhm-Bot nebenher zocken
-      if (s.gadgets.mhm && p.deskMode === 'game') {
+      if (s.gadgets.mhm && p.deskMode === 'game' && !offline(s)) {
         s.points += r.game.points * GADGETS.mhm.callPointsFactor * dt;
       }
+      break;
+    case 'fix':
+      s.suspicion += r.chore.suspicion * dt;
+      s.stats.chore += dt;
+      updateFix(s, dt);
       break;
     case 'chore': {
       s.suspicion += r.chore.suspicion * dt;
@@ -221,6 +293,14 @@ export function jigglerActive(s) {
 
 export function updateTeams(s, dt) {
   const t = s.teams;
+  if (offline(s)) {
+    // ohne WLAN zeigt Teams dich als offline, da hilft auch kein Maus-Jiggler
+    if (!t.yellow) addFloater(s, 'TEAMS: OFFLINE', 268, 126, '#fce454');
+    t.yellow = true;
+    t.away += dt;
+    s.suspicion += CONFIG.teams.yellowSuspicion * dt;
+    return;
+  }
   if (s.player.pose === 'sit') {
     t.away = 0;
     t.yellow = false;

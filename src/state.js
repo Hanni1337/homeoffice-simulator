@@ -2,7 +2,7 @@
 import { CONFIG, TITLES, careerStep, friendGoal } from './config.js';
 import { SPOTS } from './world.js';
 import { updateMovement, updateActivity, updateTasks, updateTeams, firstTaskTime, addFloater } from './activities.js';
-import { updateKevin, makeKevinSchedule } from './events.js';
+import { updateKevin, makeKevinSchedule, makeWifiState, updateWifi, makeParcelState, updateParcel } from './events.js';
 
 // carry: was aus dem laufenden Job in den Tag übernommen wird
 export function createState(rng = Math.random, carry = {}) {
@@ -34,10 +34,11 @@ export function createState(rng = Math.random, carry = {}) {
       facing: 1,
       targetFacing: 1,
       pose: 'sit', // sit | stand | walk
-      activity: 'work', // work | game | chore | call | walk | idle
+      activity: 'work', // work | game | chore | call | fix | walk | idle
       deskMode: 'work', // was am Laptop läuft
       pending: null, // Ziel-Aktion beim Ankommen
       chore: null,
+      fix: null, // 'router' | 'door' während einer Störung
       walkDist: 0,
     },
 
@@ -58,8 +59,10 @@ export function createState(rng = Math.random, carry = {}) {
       missed: 0,
       hungUp: 0,
     },
+    wifi: makeWifiState(rng), // { schedule, down, progress, outages }
+    parcel: makeParcelState(rng), // { schedule, ring: { start, end }, progress, missed, received }
 
-    stats: { work: 0, game: 0, chore: 0, call: 0, idle: 0, choresDone: 0, dishScolds: 0 },
+    stats: { work: 0, game: 0, chore: 0, call: 0, idle: 0, choresDone: 0, dishScolds: 0, fixes: 0 },
     floaters: [],
     anim: 0, // Echtzeit-Sekunden für Animationen, steht bei Pause
     endReason: null,
@@ -87,6 +90,8 @@ function stepOnce(s, dt) {
   updateTasks(s, dt);
   updateTeams(s, dt);
   updateKevin(s, dt);
+  updateWifi(s);
+  updateParcel(s);
   updateFriends(s);
 
   // je höher auf der Karriereleiter, desto stärker wirkt jeder Verdachts-Zuwachs

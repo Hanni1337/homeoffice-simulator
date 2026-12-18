@@ -3,7 +3,7 @@ import { CONFIG, GAME_OVER } from './config.js';
 import { createState, advance, friendsBehind } from './state.js';
 import { render, drawLogo } from './render.js';
 import { W, H, hitTest, hoverLabel, activityLabel } from './world.js';
-import { clickDesk, clickChore, toggleDeskMode, addFloater, canToggleDesk } from './activities.js';
+import { clickDesk, clickChore, clickFix, toggleDeskMode, addFloater, canToggleDesk } from './activities.js';
 import { answerCall, declineCall, hangUp } from './events.js';
 import {
   loadMeta, saveMeta, newMeta, hasProgress, dayCarry, finishDay, loseJob, shopItems, buy, ownedGadgets,
@@ -316,6 +316,8 @@ function act(hit) {
     case 'desk': clickDesk(s); break;
     case 'dish':
     case 'wash': clickChore(s, hit); break;
+    case 'router':
+    case 'door': clickFix(s, hit); break;
     default: break;
   }
 }
@@ -368,6 +370,8 @@ function frame(now) {
   for (const f of s.floaters) f.age += realMs / 1000;
   s.floaters = s.floaters.filter((f) => f.age < 1.6);
 
+  // Störung vorbei (Router läuft wieder, Bote weg): Markierung entfernen
+  if ((hover === 'router' && !s.wifi.down) || (hover === 'door' && !s.parcel.ring)) hover = null;
   handlePhaseChange();
   updateSound(s, now);
   render(bctx, s, hover, view);

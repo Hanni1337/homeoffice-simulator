@@ -76,6 +76,27 @@ export const CONFIG = {
     lineEvery: 3, // alle 3 Spielminuten ein neuer Satz in der Sprechblase
   },
 
+  // Störung: Das WLAN fällt aus (Vorschlag). Am Laptop geht weder Arbeiten noch Zocken,
+  // Teams zeigt dich offline. Abhilfe: zum Router auf dem Kühlschrank laufen, aus- und einstecken.
+  wifi: {
+    count: [0, 2], // Ausfälle pro Tag
+    earliest: 60, // frühestens 9:00
+    latest: 450, // spätestens 15:30
+    minGap: 120, // Mindestabstand zwischen zwei Ausfällen
+    fixTime: 4, // Router aus- und wieder einstecken
+  },
+
+  // Störung: Der Paketbote klingelt (Vorschlag). Wer nicht rechtzeitig an der Tür ist, bekommt Ärger.
+  parcel: {
+    count: [1, 2], // Pakete pro Tag
+    earliest: 30, // frühestens 8:30
+    latest: 480, // spätestens 16:00
+    minGap: 90,
+    waitTime: 15, // so lange wartet der Bote vor der Tür (auf dem Weg zur Tür wartet er länger)
+    signTime: 3, // Paket annehmen und unterschreiben
+    missPenalty: 10, // Haussegen-Verlust, wenn er wieder fährt
+  },
+
   // Ab dem Nachmittag vermisst dich die Familie: der Haussegen sinkt langsam (Vorschlag)
   afternoon: {
     from: 360, // ab 14:00

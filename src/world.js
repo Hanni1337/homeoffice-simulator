@@ -1,6 +1,6 @@
 // Raum, Objekte, Laufziele und Klickflächen. Reine Daten und Logik, kein Zeichnen.
 import { CONFIG, GADGETS } from './config.js';
-import { boostActive } from './activities.js';
+import { boostActive, offline, fixDuration } from './activities.js';
 
 export const W = 320;
 export const H = 200;
@@ -12,6 +12,8 @@ export const SPOTS = {
   desk: { x: 234, facing: 1 },
   dish: { x: 70, facing: -1 },
   wash: { x: 134, facing: -1 },
+  router: { x: 30, facing: -1 }, // Router steht auf dem Kühlschrank
+  door: { x: 30, facing: -1 }, // Haustür ganz links, der Bote tritt herein
 };
 
 // Klickbare Objekte im Raum
@@ -20,6 +22,8 @@ export const OBJECTS = {
   desk: { x: 230, y: 128, w: 70, h: 42 },
   dish: { x: 48, y: 140, w: 22, h: 30 },
   wash: { x: 98, y: 140, w: 36, h: 30 },
+  router: { x: 18, y: 112, w: 16, h: 12 },
+  door: { x: 8, y: 128, w: 10, h: 40 },
 };
 
 // Bedienelemente in der Spielwelt (Sprechblasen, Auswahl am Handy)
@@ -32,6 +36,8 @@ export const UI = {
   hangup: { x: 207, y: 116, w: 48, h: 11 },
   dishBubble: { x: 38, y: 130, w: 30, h: 14 },
   washBubble: { x: 92, y: 130, w: 34, h: 14 },
+  routerBubble: { x: 15, y: 102, w: 42, h: 9 },
+  doorBubble: { x: 14, y: 124, w: 24, h: 17 },
 };
 
 // pad vergrößert die Klickflächen, z. B. für Finger auf dem Handy
@@ -52,6 +58,9 @@ export function hitTest(s, x, y, pad = 0) {
     }
     if (inside(OBJECTS.phone, x, y, pad)) return 'accept';
   }
+  // Störungen: nur anklickbar, solange es etwas zu tun gibt
+  if (offline(s) && (inside(UI.routerBubble, x, y, pad / 2) || inside(OBJECTS.router, x, y, pad))) return 'router';
+  if (s.parcel.ring && (inside(UI.doorBubble, x, y, pad / 2) || inside(OBJECTS.door, x, y, pad))) return 'door';
   for (const id of ['desk', 'dish', 'wash']) {
     if (inside(OBJECTS[id], x, y, pad)) return id;
   }
@@ -75,6 +84,14 @@ export function hoverLabel(s, id) {
   const t = s.tasks;
   const c = CONFIG.chores;
   switch (id) {
+    case 'router':
+      if (!offline(s)) return null;
+      return `Router neu starten: aus- und wieder einstecken, ${fixDuration('router')} Min. Bis dahin geht am Laptop nichts und Teams zeigt dich offline.`;
+    case 'door': {
+      if (!s.parcel.ring) return null;
+      const left = Math.max(0, Math.ceil(s.parcel.ring.end - s.minute));
+      return `Paketbote an der Tür: annehmen, ${fixDuration('door')} Min. Er wartet noch ${left} Min, sonst Haussegen -${CONFIG.parcel.missPenalty}.`;
+    }
     case 'desk':
       if (s.kevin.call && !s.gadgets.mhm) return 'Erst auflegen, dann geht es am Laptop weiter.';
       if (s.kevin.call) {
@@ -87,7 +104,9 @@ export function hoverLabel(s, id) {
           ? 'Laptop: zum Spiel wechseln (Tab)'
           : 'Laptop: zurück zur Arbeit (Tab)';
       }
-      return 'Schreibtisch: hinsetzen und weitermachen';
+      return offline(s)
+        ? 'Schreibtisch: Ohne WLAN geht am Laptop nichts. Erst den Router neu starten!'
+        : 'Schreibtisch: hinsetzen und weitermachen';
     case 'accept':
       return `Annehmen (A): Kevin redet ${CONFIG.kevin.talk[0]}–${CONFIG.kevin.talk[1]} Minuten. Sieht nach Arbeit aus.` +
         (s.player.pose === 'sit' ? '' : ' Du gehst zum Schreibtisch.');
@@ -124,6 +143,11 @@ export function hoverLabel(s, id) {
 // Text für die Statuszeile, wenn die Maus nirgends drauf ist
 export function activityLabel(s) {
   const base = activityText(s);
+  if (offline(s)) {
+    return s.player.activity === 'fix' && s.player.fix === 'router'
+      ? base
+      : `WLAN weg! ${base} Router auf dem Kühlschrank neu starten.`;
+  }
   if (s.player.pose === 'sit') return base;
   if (s.gadgets.jiggler) return `${base} Der Maus-Jiggler hält Teams grün.`;
   if (s.teams.yellow) return `${base} Teams zeigt dich als abwesend!`;
@@ -135,16 +159,21 @@ function activityText(s) {
   const p = s.player;
   switch (p.activity) {
     case 'work':
+      if (offline(s)) return 'Am Laptop dreht sich nur der Ladekreis.';
       return boostActive(s)
         ? `Du arbeitest hochmotiviert. Der Chef-Verdacht sinkt schneller (bis ${CONFIG.day.startHour + CONFIG.love.boostMinutes / 60} Uhr).`
         : 'Du arbeitest. Der Chef-Verdacht sinkt.';
-    case 'game': return 'Du zockst. Zockpunkte steigen, der Chef-Verdacht auch.';
+    case 'game':
+      if (offline(s)) return 'Verbindung zum Server verloren. Keine Zockpunkte.';
+      return 'Du zockst. Zockpunkte steigen, der Chef-Verdacht auch.';
     case 'call':
       if (s.gadgets.mhm && p.deskMode === 'game') return 'Kevin redet, der Mhm-Bot nickt, du zockst nebenher.';
       return 'Kevin redet und redet. Sieht wenigstens nach Arbeit aus.';
     case 'chore':
       if (p.chore === 'load') return 'Du räumst das dreckige Geschirr ein …';
       return p.chore === 'dish' ? 'Du räumst die Spülmaschine aus …' : 'Du räumst die Waschmaschine aus …';
+    case 'fix':
+      return p.fix === 'router' ? 'Router aus, bis zehn zählen, Router an …' : 'Du nimmst das Paket an und unterschreibst …';
     case 'walk': return 'Unterwegs …';
     default: return 'Du stehst herum. Das fällt auf.';
   }
