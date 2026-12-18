@@ -502,7 +502,7 @@ body.compact #hud {
 body.compact #topbar { display: contents; }
 body.compact .logo, body.compact .label, body.compact #rank, body.compact #money,
 body.compact #btn-speed-1, body.compact #btn-speed-2, body.compact #btn-speed-3 { display: none; }
-body.compact .field:has(#rank), body.compact .field:has(#money), body.compact .field:has(#teams) .label { display: none; }
+body.compact .field:has(#rank), body.compact .field:has(#money), body.compact .field:has(#career), body.compact .field:has(#teams) .label { display: none; }
 body.compact .field { gap: 3px; }
 body.compact .field:has(#points)::before { content: "Zock"; font-size: 10px; color: #a8c8a8; }
 body.compact .lcd { font-size: 12px; padding: 1px 4px; min-width: 0; border-width: 1px; }
@@ -605,3 +605,10 @@ body.compact #rotate-hint { position: fixed !important; z-index: 20 !important; 
 }
 @keyframes start-pulse { 50% { background: #fce454; } }
 .title-foot { color: #686868; font-size: 12px; }
+
+/* Karriereleiter im Feierabend-Fenster */
+.ladder { display: flex; gap: 2px; justify-content: center; margin: 4px 0 2px; }
+.ladder { margin: 0 0 4px; }
+.ladder span { width: 26px; height: 12px; background: #a8a8a8; border: 2px solid; border-color: var(--dark) var(--light) var(--light) var(--dark); }
+.ladder span.done { background: #fce454; }
+.promo { text-align: center; font-weight: bold; color: #fce454; background: #2c1c4c; padding: 4px; margin-top: 6px; }

@@ -1,5 +1,5 @@
 // Spielzustand und Fortschreiben der Spielzeit
-import { CONFIG, TITLES } from './config.js';
+import { CONFIG, TITLES, careerStep } from './config.js';
 import { SPOTS } from './world.js';
 import { updateMovement, updateActivity, updateTasks, updateTeams, firstTaskTime } from './activities.js';
 import { updateKevin, makeKevinSchedule } from './events.js';
@@ -13,6 +13,7 @@ export function createState(rng = Math.random, carry = {}) {
     speed: CONFIG.defaultSpeed,
     minute: 0, // Spielminuten seit Tagesbeginn
     day: carry.day ?? 1,
+    level: carry.level ?? 0, // Karrierestufe, Index in CAREER
     gadgets: { ...(carry.gadgets || {}) },
 
     suspicion: carry.suspicion ?? CONFIG.start.suspicion,
@@ -79,9 +80,9 @@ function stepOnce(s, dt) {
   updateTeams(s, dt);
   updateKevin(s, dt);
 
-  // je länger im Job, desto stärker wirkt jeder Verdachts-Zuwachs
+  // je höher auf der Karriereleiter, desto stärker wirkt jeder Verdachts-Zuwachs
   const gain = s.suspicion - before.suspicion;
-  if (gain > 0) s.suspicion = before.suspicion + gain * (1 + CONFIG.job.suspicionGrowthPerDay * (s.day - 1));
+  if (gain > 0) s.suspicion = before.suspicion + gain * careerStep(s.level).suspicionFactor;
 
   s.suspicion = clamp(s.suspicion, 0, 100);
   s.harmony = clamp(s.harmony, 0, 100);

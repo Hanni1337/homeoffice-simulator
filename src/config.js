@@ -70,17 +70,39 @@ export const CONFIG = {
   },
 
   // Roguelite: ein Job besteht aus vielen Tagen, bis zur Kündigung
-  job: {
-    salary: 100, // Gehalt pro überstandenem Tag in €
-    // Der Chef schaut jeden Tag genauer hin: Verdachts-Zuwachs +10 % pro Tag im Job
-    suspicionGrowthPerDay: 0.1,
-  },
   overnight: {
     suspicion: -25, // über Nacht beruhigt sich der Chef etwas
     harmony: +10, // Feierabend mit der Familie
   },
 
   saveKey: 'homeoffice-simulator.save',
+};
+
+// Karriereleiter (Vorschlag, MVP). Weitere Stufen einfach in die Liste einfügen.
+// salary: Gehalt pro überstandenem Tag in €
+// suspicionFactor: so stark wirkt jeder Verdachts-Zuwachs (je höher, desto genauer schaut der Chef hin)
+// goodDays: so viele gute Tage auf dieser Stufe bis zur nächsten Beförderung (null = Endstufe)
+export const CAREER = [
+  { name: 'Azubi', salary: 100, suspicionFactor: 1.0, goodDays: 2 },
+  { name: 'Junior', salary: 150, suspicionFactor: 1.1, goodDays: 2 },
+  { name: 'Sachbearbeiter', salary: 220, suspicionFactor: 1.2, goodDays: 3 },
+  { name: 'Senior', salary: 300, suspicionFactor: 1.35, goodDays: 3 },
+  { name: 'Teamleiter', salary: 400, suspicionFactor: 1.5, goodDays: 4 },
+  { name: 'Abteilungsleiter', salary: 550, suspicionFactor: 1.7, goodDays: 5 },
+  { name: 'Vorstand', salary: 800, suspicionFactor: 2.0, goodDays: null },
+];
+
+// Stufe sicher nachschlagen (auch wenn die Liste später kürzer oder länger wird)
+export function careerStep(level) {
+  return CAREER[Math.max(0, Math.min(CAREER.length - 1, level))];
+}
+
+// Regeln für den Aufstieg. Hier austauschen, wenn das Aufstiegssystem später anders funktionieren soll.
+export const PROMOTION = {
+  goodDayMaxSuspicion: 50, // guter Tag: Chef-Verdacht zum Feierabend unter diesem Wert
+  isGoodDay: (r) => r.suspicion < PROMOTION.goodDayMaxSuspicion,
+  // Einstiegsstufe im neuen Job: eine unter der höchsten bisher erreichten
+  newJobLevel: (bestLevel) => Math.max(0, bestLevel - 1),
 };
 
 // Gadgets fürs Homeoffice. Bleiben nach einer Kündigung erhalten.

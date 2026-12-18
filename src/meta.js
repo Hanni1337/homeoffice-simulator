@@ -1,5 +1,5 @@
 // Roguelite-Schleife: Job über mehrere Tage, Gehalt, Shop, Kündigung, Spielstand
-import { CONFIG, GADGETS, RANKS, FRIENDS } from './config.js';
+import { CONFIG, GADGETS, RANKS, FRIENDS, CAREER, PROMOTION, careerStep } from './config.js';
 import { dayResult } from './state.js';
 
 const VERSION = 1;
@@ -9,18 +9,20 @@ export function newMeta() {
     version: VERSION,
     money: 0,
     gadgets: {}, // { jiggler: true }
-    job: freshJob(1),
+    job: freshJob(1, 0),
     jobsLost: 0,
-    records: { longestJob: 0, bestJobPoints: 0, bestDayPoints: 0 },
+    records: { longestJob: 0, bestJobPoints: 0, bestDayPoints: 0, bestLevel: 0 },
     rankPoints: 0, // alle Zockpunkte über alle Jobs: Gaming-Rang
     totalDays: 0, // gespielte Tage insgesamt, die Freunde zocken mit
   };
 }
 
-function freshJob(number) {
+function freshJob(number, level) {
   return {
     number,
     day: 1,
+    level, // Karrierestufe, Index in CAREER
+    goodDays: 0, // gute Tage auf der aktuellen Stufe
     suspicion: CONFIG.start.suspicion,
     harmony: CONFIG.start.harmony,
     points: 0, // Zockpunkte in diesem Job
@@ -57,13 +59,14 @@ export function saveMeta(m) {
 }
 
 export function hasProgress(m) {
-  return m.job.day > 1 || m.job.number > 1 || m.money > 0 || Object.keys(m.gadgets).length > 0;
+  return m.job.day > 1 || m.job.number > 1 || m.job.level > 0 || m.money > 0 || Object.keys(m.gadgets).length > 0;
 }
 
 // Startwerte für den nächsten Tag
 export function dayCarry(m) {
   return {
     day: m.job.day,
+    level: m.job.level,
     suspicion: m.job.suspicion,
     harmony: m.job.harmony,
     gadgets: m.gadgets,
@@ -76,9 +79,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function finishDay(m, s) {
   const r = dayResult(s);
   const gaming = addGamingDay(m, r.points);
-  const salary = CONFIG.job.salary;
   const j = m.job;
+  const salary = careerStep(j.level).salary;
   const dayRecord = r.points > m.records.bestDayPoints;
+  const career = advanceCareer(m, r);
 
   m.money += salary;
   j.points += r.points;
@@ -101,7 +105,43 @@ export function finishDay(m, s) {
     nextHarmony: j.harmony,
     dayRecord,
     gaming,
+    career,
   };
+}
+
+// ---- Karriereleiter ----
+
+// Infos zur aktuellen Stufe für die Anzeige
+export function careerInfo(level, goodDays = 0) {
+  const step = careerStep(level);
+  const top = step.goodDays == null || level >= CAREER.length - 1;
+  return {
+    level,
+    name: step.name,
+    salary: step.salary,
+    goodDays,
+    need: top ? null : step.goodDays,
+    next: top ? null : careerStep(level + 1).name,
+    top,
+  };
+}
+
+// Guten Tag zählen und ggf. befördern
+function advanceCareer(m, r) {
+  const j = m.job;
+  const good = PROMOTION.isGoodDay(r);
+  const before = careerInfo(j.level, j.goodDays);
+  let promoted = false;
+  if (good && !before.top) {
+    j.goodDays += 1;
+    if (j.goodDays >= before.need) {
+      j.level += 1;
+      j.goodDays = 0;
+      promoted = true;
+      m.records.bestLevel = Math.max(m.records.bestLevel, j.level);
+    }
+  }
+  return { good, promoted, from: before.name, ...careerInfo(j.level, j.goodDays) };
 }
 
 // Kündigung: der Job ist weg, Geld und Gadgets bleiben
@@ -116,6 +156,8 @@ export function loseJob(m, s, reason) {
   m.records.bestJobPoints = Math.max(m.records.bestJobPoints, jobPoints);
   m.records.bestDayPoints = Math.max(m.records.bestDayPoints, todayPoints);
   m.jobsLost += 1;
+  const reached = careerStep(j.level).name;
+  const startLevel = Math.min(CAREER.length - 1, PROMOTION.newJobLevel(m.records.bestLevel));
 
   const summary = {
     reason,
@@ -127,9 +169,11 @@ export function loseJob(m, s, reason) {
     money: m.money,
     gadgets: ownedGadgets(m),
     gaming,
+    reached,
+    startAs: careerStep(startLevel).name,
   };
 
-  m.job = freshJob(j.number + 1);
+  m.job = freshJob(j.number + 1, startLevel);
   saveMeta(m);
   return summary;
 }

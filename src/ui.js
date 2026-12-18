@@ -1,5 +1,5 @@
 // HTML-Oberfläche rund um den Canvas: Uhr, Geschwindigkeit, Balken, Fenster
-import { CONFIG } from './config.js';
+import { CONFIG, PROMOTION, careerStep } from './config.js';
 import { clockText } from './state.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,6 +13,7 @@ export function initUI(handlers) {
     points: $('points'),
     money: $('money'),
     rank: $('rank'),
+    career: $('career'),
     teams: $('teams'),
     pause: $('btn-pause'),
     speeds: [1, 2, 3].map((n) => $(`btn-speed-${n}`)),
@@ -49,8 +50,9 @@ function set(key, el, prop, value) {
 const trendSymbol = (rate) => (rate > 0.05 ? '▲' : rate < -0.05 ? '▼' : '•');
 const euro = (n) => `${n.toLocaleString('de-DE')} €`;
 
-export function updateUI(s, meta, rankName) {
+export function updateUI(s, meta, rankName, careerName) {
   set('day', els.day, 'text', String(s.day));
+  set('career', els.career, 'text', careerName);
   set('rank', els.rank, 'text', rankName);
   set('clock', els.clock, 'text', clockText(s.minute));
   set('points', els.points, 'text', String(Math.floor(s.points)));
@@ -145,6 +147,20 @@ function commentHtml(gaming) {
   return `${up}<div class="chat"><span>Gruppenchat</span> ${gaming.comment}</div>`;
 }
 
+// Karriere-Fortschritt: Stufe, gute Tage bis zur nächsten Beförderung
+function careerHtml(c) {
+  if (!c) return '';
+  const promo = c.promoted
+    ? `<div class="promo">Beförderung: ${c.from} → ${c.name}! Gehalt jetzt ${euro(c.salary)} pro Tag, dafür schaut der Chef genauer hin.</div>`
+    : '';
+  if (c.top) return `${promo}<p class="center">Du bist <b>${c.name}</b>. Ganz oben angekommen.</p>`;
+  const boxes = Array.from({ length: c.need }, (_, i) => `<span class="${i < c.goodDays ? 'done' : ''}"></span>`).join('');
+  const left = c.need - c.goodDays;
+  const today = c.promoted ? '' : c.good ? 'Guter Tag! ' : `Kein guter Tag (Chef-Verdacht ab ${PROMOTION.goodDayMaxSuspicion}). `;
+  return `${promo}<p class="center">${today}<b>${c.name}</b>: noch ${left} ${left === 1 ? 'guter Tag' : 'gute Tage'} bis ${c.next}</p>
+    <div class="ladder" aria-hidden="true">${boxes}</div>`;
+}
+
 const row = (label, value, cls = '') => `<tr><td>${label}</td><td class="num ${cls}">${value}</td></tr>`;
 
 function shopHtml(items, money) {
@@ -171,7 +187,7 @@ function shopHtml(items, money) {
 export function showIntro(info, onStart, onReset) {
   const T = CONFIG.teams;
   const resume = info.progress
-    ? `<p class="resume">Weiter geht's: <b>Job ${info.job}, Tag ${info.day}</b> · Kontostand ${euro(info.money)}${
+    ? `<p class="resume">Weiter geht's: <b>Job ${info.job}, Tag ${info.day}</b> als <b>${info.career}</b> · Kontostand ${euro(info.money)}${
         info.gadgets.length ? ` · Im Homeoffice: ${info.gadgets.join(', ')}` : ''
       } · Rang: ${info.rank}</p>`
     : '';
@@ -182,7 +198,7 @@ export function showIntro(info, onStart, onReset) {
       title: 'Homeoffice Simulator – Prototyp',
       body: `${resume}
        <p>Zock so viel wie möglich, ohne aufzufliegen. Teams springt nach ${T.awayAfter} Minuten
-       Abwesenheit auf Gelb, und jeden Tag im Job schaut der Chef genauer hin.</p>
+       Abwesenheit auf Gelb. Gute Tage bringen dich die Karriereleiter hoch, und je höher du stehst, desto genauer schaut der Chef hin.</p>
        ${info.touch ? '<p>Antippen: hingehen und loslegen. Laptop antippen: Arbeiten/Zocken.</p>'
          : '<p><kbd>Leertaste</kbd> Pause, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Geschwindigkeit, <kbd>Tab</kbd> Arbeiten/Zocken, <kbd>A</kbd>/<kbd>W</kbd>/<kbd>X</kbd> Anruf.</p>'}`,
       buttons,
@@ -194,7 +210,7 @@ export function showIntro(info, onStart, onReset) {
     body: `
      <p>Zock so viel wie möglich, ohne aufzufliegen. Deine Zockpunkte bringen dich im Online-Spiel
      <b>Pixel Legends</b> von Bronze bis Legende und an deinen Freunden vorbei. Jeder überstandene Tag bringt
-     ${euro(CONFIG.job.salary)} Gehalt, mit dem du dein Homeoffice ausbaust.
+     Gehalt (als Azubi ${euro(careerStep(0).salary)}), mit dem du dein Homeoffice ausbaust.
      Bei <b class="red">Chef-Verdacht 100</b> bist du gekündigt, bei <b class="pink">Haussegen 0</b> ist das Homeoffice vorbei.
      Dann suchst du dir einen neuen Job. <b>Geld und Gadgets behältst du.</b></p>
      <ul>
@@ -203,7 +219,8 @@ export function showIntro(info, onStart, onReset) {
        <li><b>Spülmaschine</b> oder <b>Waschmaschine piept</b>: hinklicken und ausräumen. Bleibt die Wäsche
        länger als ${CONFIG.chores.wash.stinkAfter} Minuten liegen, <b>stinkt sie</b> (Haussegen −${CONFIG.chores.wash.stinkPenalty}).</li>
        <li><b>Kevin ruft an</b>: direkt am Handy annehmen oder wegdrücken${info.touch ? '' : ' (<kbd>A</kbd> / <kbd>W</kbd>, auflegen <kbd>X</kbd>)'}. ${CONFIG.kevin.ringTime} Spielminuten Zeit.</li>
-       <li>Jeden Tag im Job schaut der Chef etwas genauer hin.</li>
+       <li><b>Karriereleiter</b>: Feierabend mit Chef-Verdacht unter ${PROMOTION.goodDayMaxSuspicion} ist ein guter Tag.
+       Nach ein paar guten Tagen wirst du befördert: mehr Gehalt, aber der Chef schaut genauer hin.</li>
        <li>${info.touch ? 'Pause und Geschwindigkeit oben in der Leiste.' : '<kbd>Leertaste</kbd> Pause, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Geschwindigkeit.'} Befehle gehen auch in der Pause.</li>
      </ul>`,
     buttons,
@@ -233,6 +250,7 @@ export function showDayEnd(r, gaming, shop, onBuy, onNext) {
        ${row('Haussegen', `${r.harmony} <small>→ morgen früh ${r.nextHarmony}</small>`, 'pink')}
        ${row('Gehalt', `+${euro(r.salary)}`)}
      </table>
+     ${careerHtml(r.career)}
      ${commentHtml(r.gaming)}
      <div class="panels">${boardHtml(gaming)}${shopHtml(shop.items, shop.money)}</div>`,
     buttons: [{ text: `Weiter zu Tag ${r.day + 1}`, onClick: onNext, primary: true }],
@@ -248,12 +266,14 @@ export function showJobLost(info, r, records, gaming, shop, onBuy, onNext) {
      <p class="center">${info.text}</p>
      <table class="stats">
        ${row('Job', `#${r.jobNumber}`)}
+       ${row('Erreichte Stufe', r.reached)}
        ${row('Durchgehalten', `${r.daysSurvived} ${r.daysSurvived === 1 ? 'Tag' : 'Tage'}`)}
        ${row('Zockpunkte in diesem Job', r.jobPoints + (r.jobRecord ? ' <span class="record">NEU!</span>' : ''), 'big')}
        ${row('Längste Anstellung', `${records.longestJob} ${records.longestJob === 1 ? 'Tag' : 'Tage'}`)}
        ${row('Rekord pro Job', records.bestJobPoints)}
      </table>
-     <p class="center kept">Das bleibt dir: <b>${euro(r.money)}</b>, ${kept} und dein Rang <b>${gaming.rank.name}</b>.</p>
+     <p class="center kept">Das bleibt dir: <b>${euro(r.money)}</b>, ${kept} und dein Rang <b>${gaming.rank.name}</b>.
+     Im neuen Job fängst du als <b>${r.startAs}</b> an.</p>
      ${commentHtml(r.gaming)}
      <div class="panels">${boardHtml(gaming)}${shopHtml(shop.items, shop.money)}</div>`,
     buttons: [{ text: 'Neuen Job suchen', onClick: onNext, primary: true }],
