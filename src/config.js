@@ -25,7 +25,7 @@ export const CONFIG = {
 
   rates: {
     work: { suspicion: -0.5 },
-    game: { suspicion: +0.5, points: 1 }, // Vorschlag (vorher +0,4)
+    game: { suspicion: +0.6, points: 0.8 }, // Vorschlag (vorher +0,5 Verdacht und 1 Zockpunkt pro Minute)
     chore: { suspicion: +0.2 },
     idle: { suspicion: +0.375 }, // nichts tun oder laufen (Vorschlag, vorher +0,3)
     call: { suspicion: -0.3 }, // Telefonat mit Kevin sieht nach Arbeit aus
