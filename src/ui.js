@@ -225,7 +225,7 @@ export function showIntro(info, onStart, onReset) {
        <li><b>Kevin ruft an</b>: direkt am Handy annehmen oder wegdrücken${info.touch ? '' : ' (<kbd>A</kbd> / <kbd>W</kbd>, auflegen <kbd>X</kbd>)'}. ${CONFIG.kevin.ringTime} Spielminuten Zeit.</li>
        <li><b>WLAN weg</b>: Am Laptop geht nichts mehr und Teams zeigt dich offline. Lauf zum <b>Router auf dem Kühlschrank</b> und starte ihn neu.</li>
        <li><b>Ding Dong!</b> Der <b>Paketbote</b> wartet ${CONFIG.parcel.waitTime} Minuten an der Haustür. Verpasst du ihn, Haussegen −${CONFIG.parcel.missPenalty}.</li>
-       <li><b>Zockleiste</b>: Deine Freunde erwarten jeden Tag ein <b>Tagesziel an Zockpunkten</b> (Tag 1: ${friendGoal(1)}, danach jeden Tag 10 % mehr).
+       <li><b>Zockleiste</b>: Deine Freunde erwarten jeden Tag ein <b>Tagesziel an Zockpunkten</b> (Tag 1: ${friendGoal(1)}, danach jeden Tag ${Math.round((CONFIG.friends.goalGrowth - 1) * 100)} % mehr).
        Schaffst du es bis 17 Uhr nicht, blamierst du dich so, dass du <b>selbst kündigst</b>.</li>
        <li><b>Karriereleiter</b>: Feierabend mit Chef-Verdacht unter ${PROMOTION.goodDayMaxSuspicion} ist ein guter Tag.
        Nach ein paar guten Tagen wirst du befördert: mehr Gehalt, aber der Chef schaut genauer hin.</li>

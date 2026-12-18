@@ -25,9 +25,9 @@ export const CONFIG = {
 
   rates: {
     work: { suspicion: -0.5 },
-    game: { suspicion: +0.4, points: 1 },
+    game: { suspicion: +0.5, points: 1 }, // Vorschlag (vorher +0,4)
     chore: { suspicion: +0.2 },
-    idle: { suspicion: +0.3 }, // nichts tun oder laufen
+    idle: { suspicion: +0.375 }, // nichts tun oder laufen (Vorschlag, vorher +0,3)
     call: { suspicion: -0.3 }, // Telefonat mit Kevin sieht nach Arbeit aus
   },
 
@@ -99,8 +99,8 @@ export const CONFIG = {
 
   // Ab dem Nachmittag vermisst dich die Familie: der Haussegen sinkt langsam (Vorschlag)
   afternoon: {
-    from: 360, // ab 14:00
-    harmonyPerMin: 1.5 / 60, // 1,5 Punkte pro Spielstunde
+    from: 240, // ab 12:00 (Vorschlag, vorher 14:00)
+    harmonyPerMin: 2 / 60, // 2 Punkte pro Spielstunde (Vorschlag, vorher 1,5)
   },
 
   // Feierabend mit Haussegen 100: kleine Szene, am nächsten Morgen Motivationsschub (Vorschlag)
@@ -114,8 +114,8 @@ export const CONFIG = {
   // Freunde in Pixel Legends: Tagesziel an Zockpunkten (Vorschlag).
   // Wer es um 17 Uhr nicht geschafft hat, kündigt selbst, um mehr zocken zu können.
   friends: {
-    goalBase: 100, // Tagesziel am ersten Tag eines Jobs
-    goalGrowth: 1.1, // jeden Tag 10 % mehr
+    goalBase: 120, // Tagesziel am ersten Tag eines Jobs (Vorschlag, vorher 100)
+    goalGrowth: 1.25, // jeden Tag 25 % mehr (Vorschlag, vorher 10 %)
     goalRound: 5, // auf 5 Punkte gerundet
     warnShare: 0.5, // Warnung, sobald du mehr als die Hälfte der restlichen Zeit zocken müsstest
   },
@@ -149,7 +149,7 @@ export const CAREER = [
   { name: 'Vorstand', salary: 800, suspicionFactor: 2.0, goodDays: null },
 ];
 
-// Tagesziel der Freunde für einen Tag im Job (Tag 1 = goalBase, danach jeweils +10 %)
+// Tagesziel der Freunde für einen Tag im Job (Tag 1 = goalBase, danach jeweils um goalGrowth mehr)
 export function friendGoal(day) {
   const f = CONFIG.friends;
   const raw = f.goalBase * f.goalGrowth ** Math.max(0, day - 1);
