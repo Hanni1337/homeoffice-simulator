@@ -32,7 +32,12 @@ Pixel-Art-Browserspiel. Man versucht im Homeoffice möglichst faul zu sein, ohne
 | `src/sprites.js` | Sprites als Pixel-Arrays, Palette, Pixel-Schrift |
 | `src/sound.js` | Sounds |
 | `src/ui.js` | HTML-Anzeigen, Overlays, Statuszeile |
-| `src/main.js` | Spielschleife, Eingaben, Ablauf zwischen Tagen |
+| `src/main.js` | Spielschleife, Eingaben, Ablauf zwischen Tagen, Anmeldung des Service Workers |
+| `sw.js` | Service Worker (offline, Updates). **Neue Dateien in `FILES` eintragen.** `__BUILD__` ersetzt der Workflow durch die Commit-Kennung. |
+| `manifest.webmanifest` | Steckbrief der Web-App (Name, Symbol, Vollbild, Querformat) |
+| `icons/` | App-Symbole; erzeugt mit `python3 tools/make-icons.py` (Pillow), nicht von Hand bearbeiten |
+
+Neue Ordner oder Dateien im Hauptverzeichnis müssen auch in `.github/workflows/pages.yml` (Schritt „Seite zusammenstellen“) stehen, sonst fehlen sie online.
 
 ## Spielstand
 

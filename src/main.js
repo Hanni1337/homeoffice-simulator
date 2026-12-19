@@ -106,7 +106,10 @@ function fit() {
 // ---- Vollbild (am Handy): blendet Browser- und Claude-Leisten aus ----
 
 const fsTarget = document.documentElement;
-const fsSupported = !!(fsTarget.requestFullscreen || fsTarget.webkitRequestFullscreen);
+// als Web-App vom Startbildschirm gestartet: läuft schon im Vollbild, Knopf und Auto-Vollbild entfallen
+const installed = window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
+  || navigator.standalone === true;
+const fsSupported = !installed && !!(fsTarget.requestFullscreen || fsTarget.webkitRequestFullscreen);
 const inFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 
 async function enterFullscreen() {
@@ -407,6 +410,26 @@ document.getElementById('btn-start').addEventListener('click', () => {
   openIntro();
 });
 
+// ---- Web-App: Service Worker für offline und automatische Updates (sw.js) ----
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  const sw = navigator.serviceWorker;
+  const hadController = !!sw.controller; // beim allerersten Besuch noch keiner da: dann nicht neu laden
+  sw.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    // Web-Apps bleiben am Handy oft lange offen: beim Zurückholen nach neuer Version schauen
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch(() => {});
+  sw.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    // neue Version ist da: auf dem Startscreen sofort neu laden, mitten im Tag erst beim nächsten Start
+    if (!document.getElementById('title-screen').hidden) location.reload();
+  });
+}
+
 fit();
 openIntro();
 requestAnimationFrame(frame);
+registerServiceWorker();

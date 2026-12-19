@@ -23,7 +23,9 @@ jobs:
       - name: Seite zusammenstellen
         run: |
           mkdir -p _site
-          cp -r index.html style.css src _site/
+          cp -r index.html style.css manifest.webmanifest sw.js src fonts icons _site/
+          # neue Kennung pro Veröffentlichung: Service Worker erkennt so die neue Version
+          sed -i "s/__BUILD__/${GITHUB_SHA::7}/" _site/sw.js
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:
