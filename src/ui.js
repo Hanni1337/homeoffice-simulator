@@ -54,6 +54,8 @@ function set(key, el, prop, value) {
 
 const trendSymbol = (rate) => (rate > 0.05 ? '▲' : rate < -0.05 ? '▼' : '•');
 const euro = (n) => `${n.toLocaleString('de-DE')} €`;
+// Hinweis im Startfenster, ab wann eine Störung vorkommt
+const fromDayText = (cfg) => ((cfg.fromDay ?? 1) > 1 ? ` (ab Tag ${cfg.fromDay})` : '');
 
 export function updateUI(s, meta, rankName, careerName, behind) {
   set('day', els.day, 'text', String(s.day));
@@ -223,8 +225,8 @@ export function showIntro(info, onStart, onReset) {
        <li><b>Spülmaschine</b> oder <b>Waschmaschine piept</b>: hinklicken und ausräumen. Bleibt die Wäsche
        länger als ${CONFIG.chores.wash.stinkAfter} Minuten liegen, <b>stinkt sie</b> (Haussegen −${CONFIG.chores.wash.stinkPenalty}).</li>
        <li><b>Kevin ruft an</b>: direkt am Handy annehmen oder wegdrücken${info.touch ? '' : ' (<kbd>A</kbd> / <kbd>W</kbd>, auflegen <kbd>X</kbd>)'}. ${CONFIG.kevin.ringTime} Spielminuten Zeit.</li>
-       <li><b>WLAN weg</b>: Am Laptop geht nichts mehr und Teams zeigt dich offline. Lauf zum <b>Router auf dem Kühlschrank</b> und starte ihn neu.</li>
-       <li><b>Ding Dong!</b> Der <b>Paketbote</b> wartet ${CONFIG.parcel.waitTime} Minuten an der Haustür. Verpasst du ihn, Haussegen −${CONFIG.parcel.missPenalty}.</li>
+       <li><b>WLAN weg</b>${fromDayText(CONFIG.wifi)}: Am Laptop geht nichts mehr und Teams zeigt dich offline. Lauf zum <b>Router auf dem Kühlschrank</b> und starte ihn neu.</li>
+       <li><b>Ding Dong!</b> Der <b>Paketbote</b>${fromDayText(CONFIG.parcel)} wartet ${CONFIG.parcel.waitTime} Minuten an der Haustür. Verpasst du ihn, Haussegen −${CONFIG.parcel.missPenalty}.</li>
        <li><b>Zockleiste</b>: Deine Freunde erwarten jeden Tag ein <b>Tagesziel an Zockpunkten</b> (Tag 1: ${friendGoal(1)}, danach jeden Tag ${Math.round((CONFIG.friends.goalGrowth - 1) * 100)} % mehr).
        Schaffst du es bis 17 Uhr nicht, blamierst du dich so, dass du <b>selbst kündigst</b>.</li>
        <li><b>Karriereleiter</b>: Feierabend mit Chef-Verdacht unter ${PROMOTION.goodDayMaxSuspicion} ist ein guter Tag.

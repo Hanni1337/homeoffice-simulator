@@ -64,7 +64,10 @@ export const CONFIG = {
     harmonyDecay: 0.1, // Haussegen-Verlust pro Minute und offener Aufgabe
   },
 
+  // Störungen: Jede Störung hat "fromDay" = ab welchem Tag im Job sie vorkommt.
+  // Die Liste aller Störungen steht als EVENTS in events.js.
   kevin: {
+    fromDay: 1, // ab Tag 1
     calls: [2, 3], // Anrufe pro Tag
     earliest: 40, // frühestens 8:40
     latest: 480, // spätestens 16:00
@@ -79,6 +82,7 @@ export const CONFIG = {
   // Störung: Das WLAN fällt aus (Vorschlag). Am Laptop geht weder Arbeiten noch Zocken,
   // Teams zeigt dich offline. Abhilfe: zum Router auf dem Kühlschrank laufen, aus- und einstecken.
   wifi: {
+    fromDay: 3, // ab Tag 3 (Vorschlag)
     count: [0, 2], // Ausfälle pro Tag
     earliest: 60, // frühestens 9:00
     latest: 450, // spätestens 15:30
@@ -88,6 +92,7 @@ export const CONFIG = {
 
   // Störung: Der Paketbote klingelt (Vorschlag). Wer nicht rechtzeitig an der Tür ist, bekommt Ärger.
   parcel: {
+    fromDay: 2, // ab Tag 2 (Vorschlag)
     count: [1, 2], // Pakete pro Tag
     earliest: 30, // frühestens 8:30
     latest: 480, // spätestens 16:00

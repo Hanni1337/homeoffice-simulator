@@ -31,16 +31,34 @@ export function makeSchedule(rng, count, { earliest, latest, minGap }) {
   return Array.from({ length: count }, (_, i) => Math.round(earliest + step * (i + 0.5)));
 }
 
-export function makeKevinSchedule(rng) {
-  return makeSchedule(rng, randRange(rng, K.calls), K);
+// Kommt die Störung an diesem Tag im Job schon vor?
+export const eventActive = (cfg, day) => day >= (cfg.fromDay ?? 1);
+
+// Zeitplan für einen Tag: leer, solange die Störung noch nicht dran ist
+function scheduleFor(rng, cfg, count, day) {
+  return eventActive(cfg, day) ? makeSchedule(rng, randRange(rng, count), cfg) : [];
+}
+
+// ---- Kevin ruft an ----
+
+export function makeKevinState(rng, day) {
+  return {
+    schedule: scheduleFor(rng, K, K.calls, day),
+    ring: null, // { start, end, accepted }
+    call: null, // { total, remaining, line, lineTimer }
+    answered: 0,
+    declined: 0,
+    missed: 0,
+    hungUp: 0,
+  };
 }
 
 // ---- WLAN fällt aus ----
 
 const WF = CONFIG.wifi;
 
-export function makeWifiState(rng) {
-  return { schedule: makeSchedule(rng, randRange(rng, WF.count), WF), down: false, progress: 0, outages: 0 };
+export function makeWifiState(rng, day) {
+  return { schedule: scheduleFor(rng, WF, WF.count, day), down: false, progress: 0, outages: 0 };
 }
 
 export function updateWifi(s) {
@@ -58,8 +76,8 @@ export function updateWifi(s) {
 
 const PC = CONFIG.parcel;
 
-export function makeParcelState(rng) {
-  return { schedule: makeSchedule(rng, randRange(rng, PC.count), PC), ring: null, progress: 0, missed: 0, received: 0 };
+export function makeParcelState(rng, day) {
+  return { schedule: scheduleFor(rng, PC, PC.count, day), ring: null, progress: 0, missed: 0, received: 0 };
 }
 
 // Ist die Figur auf dem Weg zur Tür oder schon dort? Dann wartet der Bote.
@@ -174,4 +192,22 @@ export function hangUp(s) {
 function endCall(s) {
   s.kevin.call = null;
   s.player.activity = s.player.deskMode;
+}
+
+// ---- Liste aller Störungen ----
+// Neue Störung: Werte in config.js (mit fromDay), hier eine Zeile ergänzen.
+// key = Name im Spielzustand (s.kevin, s.wifi, …). Der Zustand existiert immer,
+// auch vor fromDay, nur mit leerem Zeitplan. So muss sonst niemand prüfen, ob die Störung aktiv ist.
+export const EVENTS = [
+  { key: 'kevin', create: makeKevinState, update: updateKevin },
+  { key: 'wifi', create: makeWifiState, update: updateWifi },
+  { key: 'parcel', create: makeParcelState, update: updateParcel },
+];
+
+export function createEvents(rng, day) {
+  return Object.fromEntries(EVENTS.map((e) => [e.key, e.create(rng, day)]));
+}
+
+export function updateEvents(s, dt) {
+  for (const e of EVENTS) e.update(s, dt);
 }

@@ -2,7 +2,7 @@
 import { CONFIG, TITLES, careerStep, friendGoal } from './config.js';
 import { SPOTS } from './world.js';
 import { updateMovement, updateActivity, updateTasks, updateTeams, firstTaskTime, addFloater } from './activities.js';
-import { updateKevin, makeKevinSchedule, makeWifiState, updateWifi, makeParcelState, updateParcel } from './events.js';
+import { createEvents, updateEvents } from './events.js';
 
 // carry: was aus dem laufenden Job in den Tag übernommen wird
 export function createState(rng = Math.random, carry = {}) {
@@ -50,17 +50,8 @@ export function createState(rng = Math.random, carry = {}) {
     },
     nextTaskAt: firstTaskTime(rng),
 
-    kevin: {
-      schedule: makeKevinSchedule(rng),
-      ring: null, // { start, end, accepted }
-      call: null, // { total, remaining, line, lineTimer }
-      answered: 0,
-      declined: 0,
-      missed: 0,
-      hungUp: 0,
-    },
-    wifi: makeWifiState(rng), // { schedule, down, progress, outages }
-    parcel: makeParcelState(rng), // { schedule, ring: { start, end }, progress, missed, received }
+    // Störungen (s.kevin, s.wifi, s.parcel, …), siehe EVENTS in events.js
+    ...createEvents(rng, carry.day ?? 1),
 
     stats: { work: 0, game: 0, chore: 0, call: 0, idle: 0, choresDone: 0, dishScolds: 0, fixes: 0 },
     floaters: [],
@@ -89,9 +80,7 @@ function stepOnce(s, dt) {
   updateActivity(s, dt);
   updateTasks(s, dt);
   updateTeams(s, dt);
-  updateKevin(s, dt);
-  updateWifi(s);
-  updateParcel(s);
+  updateEvents(s, dt);
   updateFriends(s);
 
   // je höher auf der Karriereleiter, desto stärker wirkt jeder Verdachts-Zuwachs
