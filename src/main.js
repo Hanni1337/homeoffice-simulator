@@ -1,5 +1,5 @@
 // Spielschleife, Zeit, Pause, Geschwindigkeit, Eingaben, Ablauf zwischen den Tagen
-import { CONFIG, GAME_OVER } from './config.js';
+import { CONFIG } from './config.js';
 import { createState, advance, friendsBehind } from './state.js';
 import { render, drawLogo } from './render.js';
 import { W, H, hitTest, hoverLabel, activityLabel } from './world.js';
@@ -7,12 +7,12 @@ import { clickDesk, clickChore, clickFix, toggleDeskMode, addFloater, canToggleD
 import { answerCall, declineCall, hangUp } from './events.js';
 import {
   loadMeta, saveMeta, newMeta, hasProgress, dayCarry, finishDay, loseJob, shopItems, buy, ownedGadgets,
-  leaderboard, rankOf, careerInfo,
+  rankOf, careerInfo,
 } from './meta.js';
 import {
-  initUI, updateUI, setStatus, showIntro, showResetConfirm, showJobLost, setMuteButton,
+  initUI, updateUI, setStatus, showIntro, showResetConfirm, setMuteButton,
 } from './ui.js';
-import { playDayEnd } from './dayend.js';
+import { playDayEnd, playJobLost } from './dayend.js';
 import { unlock, startMelody, loveMelody, updateSound, resetSoundState, isMuted, setMuted } from './sound.js';
 
 // Die ganze Szene wird in einen 320×200-Puffer gezeichnet,
@@ -184,9 +184,6 @@ function openIntro() {
   );
 }
 
-const shop = () => ({ items: shopItems(meta), money: meta.money });
-
-const gamingInfo = () => ({ rank: rankOf(meta.rankPoints), points: Math.floor(meta.rankPoints), board: leaderboard(meta) });
 
 // Tagesbilanz mit Animation, danach Auswahl: Shop oder nächster Tag
 function openDayEnd(r) {
@@ -198,18 +195,9 @@ function openDayEnd(r) {
   );
 }
 
-function openJobLost(info, r) {
-  showJobLost(
-    info,
-    { ...r, money: meta.money, gadgets: ownedGadgets(meta) },
-    meta.records,
-    gamingInfo(),
-    shop(),
-    (id) => {
-      if (buy(meta, id)) openJobLost(info, r);
-    },
-    startDay,
-  );
+// Jobende: bei verfehltem Zockziel erst Game Over, dann Arbeitszeugnis, danach Shop oder neuer Job
+function openJobLost(r) {
+  playJobLost(r, { items: () => shopItems(meta), money: () => meta.money, buy: (id) => buy(meta, id) }, startDay);
 }
 
 function handlePhaseChange() {
@@ -226,9 +214,7 @@ function handlePhaseChange() {
       openDayEnd(r);
     }
   } else if (s.phase === 'gameOver') {
-    const info = GAME_OVER[s.endReason];
-    const text = typeof info.text === 'function' ? info.text({ points: Math.floor(s.points), goal: s.goal }) : info.text;
-    openJobLost({ ...info, text }, loseJob(meta, s, s.endReason));
+    openJobLost(loseJob(meta, s, s.endReason));
   }
 }
 

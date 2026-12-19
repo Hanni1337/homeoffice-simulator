@@ -754,3 +754,23 @@ body.compact #dayend { position: fixed; z-index: 11; }
 #dayend .d-gcard button { font-size: 9px; min-height: 30px; padding: 6px 8px; background: #ffcc33; color: #1a1020; flex: none; }
 #dayend .d-gcard button:disabled { background: #3a2b57; color: #7d6f99; cursor: not-allowed; }
 .d-sfoot { left: 24px; bottom: 22px; font-size: 16px; color: #b9abd2; }
+/* Jobende: Game Over (Zockziel verfehlt) und Arbeitszeugnis */
+.d-govr { background: #0b0714; }
+.d-go { left: 0; width: 640px; top: 78px; text-align: center; font: 400 52px/1 'Press Start 2P', monospace; color: #4cd964; text-shadow: 4px 4px 0 #14502a, 7px 7px 0 #000; white-space: nowrap; letter-spacing: 2px; }
+.d-gol { display: inline-block; }
+.d-go1 { left: 0; width: 640px; top: 160px; text-align: center; font-size: 36px; line-height: 1.1; }
+.d-go2 { left: 110px; width: 420px; top: 212px; text-align: center; font-size: 21px; line-height: 1.2; color: #b9abd2; }
+.d-gobt { left: 0; width: 640px; top: 284px; display: flex; justify-content: center; }
+.d-paper { left: 24px; top: 14px; width: 368px; height: 332px; padding: 12px 14px; background: #fff4d0; color: #1a1020; border: 3px solid #0b0714; box-shadow: 0 0 0 3px #ffcc33, 5px 5px 0 3px #0b0714; transform: rotate(-1deg); }
+.d-paper > small { display: block; text-align: center; font: 400 8px/1.4 'Press Start 2P', monospace; color: #6b5a7e; }
+.d-paper > h3 { margin: 4px 0 6px; text-align: center; font: 400 13px/1.4 'Press Start 2P', monospace; color: #8a4a12; }
+.d-glines { display: flex; flex-direction: column; gap: 5px; }
+.d-gline { display: grid; grid-template-columns: minmax(0, 1fr) 30px; gap: 8px; align-items: center; border-top: 2px dashed #c9b98a; padding-top: 4px; font-size: 18px; line-height: 1.05; }
+.d-gline b { font-weight: 400; color: #4a3a5e; }
+.d-gr { font: 400 11px/1 'Press Start 2P', monospace; text-align: right; }
+.d-pfoot { position: absolute; left: 14px; right: 14px; bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end; border-top: 2px solid #0b0714; padding-top: 5px; font-size: 17px; line-height: 1; }
+.d-pfoot span { color: #6b5a7e; }
+.d-ptot { font: 400 8px/1.4 'Press Start 2P', monospace; color: #6b5a7e; text-align: right; }
+.d-ptot b { display: inline-block; font: 400 16px/1.2 'Press Start 2P', monospace; }
+.d-stmp { position: absolute; right: 40px; bottom: 50px; padding: 2px 8px; border: 4px solid; font: 400 30px/1 'VT323', monospace; letter-spacing: 1px; background: #fff4d0cc; transform: rotate(-7deg); pointer-events: none; }
+.d-zrc { left: 412px; top: 20px; width: 208px; display: flex; flex-direction: column; gap: 8px; }

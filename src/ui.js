@@ -142,51 +142,7 @@ export function hideWindow() {
   els.overlay.innerHTML = '';
 }
 
-function boardHtml(g) {
-  const head = g.rank.next
-    ? `Noch ${g.rank.toNext.toLocaleString('de-DE')} Zockpunkte bis ${g.rank.next}`
-    : 'Höchster Rang erreicht';
-  return `
-    <div class="board">
-      <div class="shop-head">Pixel Legends – Freunde <span>Dein Rang: <b>${g.rank.name}</b></span></div>
-      ${g.board
-        .map(
-          (r, i) => `<div class="board-row${r.me ? ' me' : ''}"><span>${i + 1}. ${r.name}</span>
-          <span class="rank-name">${r.rank}</span><span class="num">${r.points.toLocaleString('de-DE')}</span></div>`,
-        )
-        .join('')}
-      <div class="shop-note">${head}</div>
-    </div>`;
-}
 
-function commentHtml(gaming) {
-  if (!gaming) return '';
-  const up = gaming.rankUp ? `<div class="rankup">Aufstieg: ${gaming.rank.name}!</div>` : '';
-  return `${up}<div class="chat"><span>Gruppenchat</span> ${gaming.comment}</div>`;
-}
-
-const row = (label, value, cls = '') => `<tr><td>${label}</td><td class="num ${cls}">${value}</td></tr>`;
-
-function shopHtml(items, money) {
-  return `
-    <div class="shop">
-      <div class="shop-head">Homeoffice einrichten <span>Kontostand: <b>${euro(money)}</b></span></div>
-      ${items
-        .map(
-          (g) => `
-        <div class="shop-item${g.owned ? ' owned' : ''}">
-          <div class="shop-text"><b>${g.name}</b><br><small>${g.text}</small></div>
-          ${
-            g.owned
-              ? '<span class="tag">vorhanden</span>'
-              : `<button class="btn" data-buy="${g.id}" ${g.affordable ? '' : 'disabled'}>${euro(g.price)}</button>`
-          }
-        </div>`,
-        )
-        .join('')}
-      <div class="shop-note">Gadgets bleiben dir auch nach einer Kündigung.</div>
-    </div>`;
-}
 
 export function showIntro(info, onStart, onReset) {
   const T = CONFIG.teams;
@@ -249,26 +205,3 @@ export function showResetConfirm(onYes, onNo) {
   });
 }
 
-export function showJobLost(info, r, records, gaming, shop, onBuy, onNext) {
-  const kept = r.gadgets.length ? r.gadgets.join(', ') : 'noch keine Gadgets';
-  showWindow({
-    title: info.title,
-    body: `<p class="title-award red">${info.headline}</p>
-     <p class="center">${info.text}</p>
-     <table class="stats">
-       ${row('Job', `#${r.jobNumber}`)}
-       ${row('Erreichte Stufe', r.reached)}
-       ${row('Durchgehalten', `${r.daysSurvived} ${r.daysSurvived === 1 ? 'Tag' : 'Tage'}`)}
-       ${row('Zockpunkte in diesem Job', r.jobPoints + (r.jobRecord ? ' <span class="record">NEU!</span>' : ''), 'big')}
-       ${row('Längste Anstellung', `${records.longestJob} ${records.longestJob === 1 ? 'Tag' : 'Tage'}`)}
-       ${row('Rekord pro Job', records.bestJobPoints)}
-     </table>
-     <p class="center kept">Das bleibt dir: <b>${euro(r.money)}</b>, ${kept} und dein Rang <b>${gaming.rank.name}</b>.
-     Im neuen Job fängst du als <b>${r.startAs}</b> an.</p>
-     ${commentHtml(r.gaming)}
-     <div class="panels">${boardHtml(gaming)}${shopHtml(shop.items, shop.money)}</div>`,
-    buttons: [{ text: 'Neuen Job suchen', onClick: onNext, primary: true }],
-    variant: 'gameover',
-    onShopBuy: onBuy,
-  });
-}

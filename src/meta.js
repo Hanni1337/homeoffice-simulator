@@ -166,6 +166,8 @@ export function loseJob(m, s, reason) {
   const summary = {
     reason,
     jobNumber: j.number,
+    todayPoints,
+    goal: s.goal,
     day: j.day,
     daysSurvived,
     jobPoints,

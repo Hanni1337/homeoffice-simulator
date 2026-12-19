@@ -1,8 +1,10 @@
 // Tagesbilanz nach dem Feierabend: Werte fliegen nacheinander ein, Balken füllen sich,
-// Finale mit Rangaufstieg und Beförderung (Karriereleiter mit Truhe). Danach Auswahl:
-// Homeoffice einrichten (Shop) oder direkt weiter zum nächsten Tag.
+// Finale mit Rangaufstieg und Beförderung (Karriereleiter mit Truhe). Mit „Fertig“ weiter
+// zur Auswahl: Homeoffice einrichten (Shop) oder direkt weiter zum nächsten Tag.
+// Jobende (playJobLost): bei verfehltem Zockziel erst „GAME OVER“, dann das Arbeitszeugnis,
+// mit „Fertig“ zur Auswahl Shop oder neuer Job.
 // Antippen oder Leertaste: einmal schneller (×3), zweimal überspringen.
-import { CONFIG, CAREER, RANKS } from './config.js';
+import { CONFIG, CAREER, RANKS, GAME_OVER, ZOCK_GRADES } from './config.js';
 import { audioOut } from './sound.js';
 
 // ---------- Grundgrößen ----------
@@ -607,10 +609,10 @@ async function run(sc, shop, onNext) {
     if (!alive()) return;
   }
 
-  // 8. Weiter zur Auswahl
+  // 8. Fertig: weiter zur Auswahl
   hintEl.remove();
   hintEl = null;
-  const bt = put(el('d-btns', '<button class="d-pbtn">Weiter ▶</button>'));
+  const bt = put(el('d-btns', '<button class="d-pbtn">Fertig</button>'));
   anim(bt, [{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 260 });
   running = false;
   skipping = false;
@@ -769,12 +771,17 @@ function choice(sc, shop, onNext) {
   const items = shop.items();
   const left = items.filter((g) => !g.owned);
   const can = left.filter((g) => g.affordable).length;
+  const L = sc.choice || {
+    sub: `Tag ${sc.day} geschafft`,
+    go: `WEITER ZU<br>TAG ${sc.day + 1}`,
+    goSub: `Deine Freunde erwarten ${sc.nextGoal} Zockpunkte`,
+  };
   put(el('d-ttl', 'WIE GEHT\'S WEITER?', { top: '30px', fontSize: '16px' }), o);
-  put(el('d-sub2', `Tag ${sc.day} geschafft · Kontostand <b style="color:#ffcc33">${euro(shop.money())}</b>`, { top: '60px', fontSize: '21px' }), o);
+  put(el('d-sub2', `${L.sub} · Kontostand <b style="color:#ffcc33">${euro(shop.money())}</b>`, { top: '60px', fontSize: '21px' }), o);
   const a = put(el('', '<button class="d-choice"></button>', { left: '50px', top: '108px' }), o);
   const b = put(el('', '<button class="d-choice go"></button>', { left: '335px', top: '108px' }), o);
   a.firstChild.innerHTML = `${spr(MON, 5)}HOMEOFFICE<br>EINRICHTEN<span>${left.length ? `${can} von ${left.length} neuen Gadgets bezahlbar` : 'Alles schon gekauft'}</span>`;
-  b.firstChild.innerHTML = `${spr(SUN, 5)}WEITER ZU<br>TAG ${sc.day + 1}<span>Deine Freunde erwarten ${sc.nextGoal} Zockpunkte</span>`;
+  b.firstChild.innerHTML = `${spr(SUN, 5)}${L.go}<span>${L.goSub}</span>`;
   sfx('pling');
   popIn(a.firstChild, 300);
   wait(90).then(() => popIn(b.firstChild, 300));
@@ -820,4 +827,171 @@ function shopScreen(sc, shop, onNext) {
     refresh();
   });
   back.onclick = () => choice(sc, shop, onNext);
+}
+
+// ---------- Jobende: Game Over und Arbeitszeugnis ----------
+// r: Ergebnis von loseJob(); shop: { items(), money(), buy(id) }; onNext: neuer Job
+export function playJobLost(r, shop, onNext) {
+  ensureRoot();
+  root.hidden = false;
+  fit();
+  runJobLost(r, shop, onNext);
+}
+
+const txt = (v, r) => (typeof v === 'function' ? v(r) : v);
+const days = (n) => `${n} ${n === 1 ? 'TAG' : 'TAGE'}`;
+const GRADE_COLOR = ['', '#1f8a3a', '#1f8a3a', '#a0780a', '#e08a1a', '#c0392b', '#c0392b'];
+
+// Zeugniszeilen mit Noten, Gesamtnote als Schnitt
+function report(r) {
+  const info = GAME_OVER[r.reason];
+  const avg = r.jobPoints / Math.max(1, r.day);
+  const zg = ZOCK_GRADES.find(([min]) => avg >= min);
+  const lines = info.lines.map(([area, text, grade]) => {
+    if (grade === 'zock') return { area, text: `${r.jobPoints.toLocaleString('de-DE')} Punkte, Rang ${r.gaming.rank.name}. ${zg[2]}`, grade: zg[1] };
+    return { area, text: txt(text, r), grade };
+  });
+  const gs = lines.filter((l) => l.grade != null).map((l) => l.grade);
+  const mean = gs.reduce((a, b) => a + b, 0) / gs.length;
+  const g = Math.min(6, Math.max(1, Math.round(mean)));
+  const mod = mean - g > 0.15 ? '-' : g - mean > 0.15 ? '+' : '';
+  return { info, lines, total: g + mod, totalGrade: g };
+}
+
+function gameOverSfx() {
+  noise(0, 0.35, 0.2);
+  tone(110, 0, 0.5, { vol: 0.16, slide: -50 });
+  play([['G4', 2], ['F#4', 2], ['F4', 2], ['E4', 6]], { tempo: 0.13, at: 0.2, vol: 0.08 });
+  play([['C3', 6], ['B2', 6]], { tempo: 0.13, at: 0.2, type: 'triangle', vol: 0.2 });
+}
+
+// Buchstaben nacheinander eintippen
+async function typeIn(e, str, ms) {
+  for (let i = 0; i < str.length; i++) {
+    if (skipping) break;
+    e.textContent = str.slice(0, i + 1);
+    if (str[i] !== ' ') sfx('tick', i % 8);
+    await wait(ms);
+  }
+  e.textContent = str;
+}
+
+async function runJobLost(r, shop, onNext) {
+  const my = ++runId;
+  rate = 1;
+  skipping = false;
+  taps = 0;
+  running = true;
+  live.clear();
+  newBus();
+  stage.style.translate = '';
+  stage.innerHTML = '';
+  scr = null;
+  const alive = () => my === runId;
+  const rep = report(r);
+  const sc = {
+    choice: {
+      sub: `Job #${r.jobNumber} ist vorbei`,
+      go: 'NEUEN JOB<br>SUCHEN',
+      goSub: `Du fängst als ${r.startAs} an`,
+    },
+  };
+  anim(dim, [{ opacity: 0 }, { opacity: 1 }], { duration: 450 });
+
+  // 1. Zockziel verfehlt: GAME OVER
+  if (rep.info.gameOver) {
+    const ov = put(el('d-ov d-govr', ''));
+    hintEl = put(el('d-hint', 'Tippen: schneller · zweimal: überspringen'), ov);
+    const t = put(el('d-go', ''), ov);
+    const letters = [...'GAME OVER'].map((c) => put(el('d-gol', c === ' ' ? '&nbsp;' : c), t));
+    const l1 = put(el('d-go1', ''), ov);
+    const l2 = put(el('d-go2', ''), ov);
+    const [s1, s2] = rep.info.gameOver;
+    for (const [i, l] of letters.entries()) {
+      anim(l, [{ transform: 'translateY(-70px)', opacity: 0 }, { transform: 'translateY(6px)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+      if (l.textContent.trim()) sfx('step', i % 8);
+      await wait(110);
+    }
+    if (!alive()) return;
+    sfx('slam');
+    gameOverSfx();
+    await shake(7);
+    await wait(250);
+    await typeIn(l1, s1, 45);
+    await wait(450);
+    await typeIn(l2, s2, 26);
+    if (!alive()) return;
+    hintEl.remove();
+    hintEl = null;
+    running = false;
+    skipping = false;
+    rate = 1;
+    const bt = put(el('d-gobt', '<button class="d-pbtn">Weiter ▶</button>'), ov);
+    anim(bt, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+    bt.firstChild.focus({ preventScroll: true });
+    await new Promise((res) => (bt.firstChild.onclick = res));
+    if (!alive()) return;
+    await anim(ov, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 });
+    ov.remove();
+    taps = 0;
+    running = true;
+  }
+
+  // 2. Arbeitszeugnis
+  hintEl = put(el('d-hint', 'Tippen: schneller · zweimal: überspringen'));
+  const paper = put(el('d-paper', `<small>PIXEL-GMBH · ${days(r.day)} BEI UNS</small><h3>ARBEITSZEUGNIS</h3><div class="d-glines"></div>
+    <div class="d-pfoot"><div>${rep.info.sign[0]}<br><span>${rep.info.sign[1]}</span></div><div class="d-ptot">GESAMTNOTE<br><b></b></div></div>`));
+  sfx('pling');
+  await anim(paper, [{ transform: 'translateY(380px) rotate(4deg)' }, { transform: 'translateY(-6px) rotate(-1.5deg)', offset: 0.8 }, { transform: 'rotate(-1deg)' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  const gl = paper.querySelector('.d-glines');
+  for (const [i, l] of rep.lines.entries()) {
+    const row = put(el('d-gline', `<div><b>${l.area}:</b> ${l.text}</div><div class="d-gr" style="color:${l.grade ? GRADE_COLOR[l.grade] : '#6b5a7e'}">${l.grade ?? '–'}</div>`), gl);
+    anim(row, [{ opacity: 0, transform: 'translateX(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 220 });
+    await wait(260);
+    sfx('stamp');
+    stampIn(row.lastChild);
+    await wait(380);
+    if (!alive()) return;
+  }
+  const tot = paper.querySelector('.d-ptot b');
+  tot.textContent = rep.total;
+  tot.style.color = GRADE_COLOR[rep.totalGrade];
+  sfx('combo', 0);
+  await popIn(tot, 320);
+  await wait(250);
+  const st = put(el('d-stmp', rep.info.stamp, { color: rep.info.color, borderColor: rep.info.color }), paper);
+  sfx('stamp');
+  sfx('clack');
+  anim(st, [{ transform: 'scale(3) rotate(-4deg)', opacity: 0 }, { transform: 'scale(.95) rotate(-7deg)', opacity: 1, offset: 0.75 }, { transform: 'rotate(-7deg)', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.5,0,.6,1)' });
+  await shake(5);
+  if (!alive()) return;
+
+  // 3. Rechte Spalte: Konto, Karriere, Gruppenchat
+  const rc = put(el('d-zrc', ''));
+  const kept = r.gadgets.length;
+  const k = put(el('d-panel d-blk', `<div class="d-lbl"><span>KONTO</span></div><div class="d-nm">${spr(COIN, 2)}${euro(r.money)}</div><div class="d-tx m">${kept ? `Gadgets bleiben dir: ${kept}` : 'Noch keine Gadgets'}</div>`), rc);
+  sfx('coin');
+  await slideIn(k);
+  const ca = put(el('d-panel d-blk', `<div class="d-lbl"><span>KARRIERE</span></div><div class="d-nm" style="font-size:10px">${r.reached.toUpperCase()}</div><div class="d-tx m">Neustart als ${r.startAs}</div>`), rc);
+  sfx('combo', 2);
+  await slideIn(ca);
+  const cm = r.gaming.comment || '';
+  if (cm) {
+    const [who, ...msg] = cm.split(': ');
+    const ch = put(el('d-chat', `<div class="d-av" style="background:${FRIEND_COLOR[who] || '#555'}">${who[0]}</div><div class="d-bub"><b>${who} · Gruppenchat</b>${msg.join(': ')}</div>`), rc);
+    sfx('chat');
+    await popIn(ch.lastChild, 300);
+  }
+  if (!alive()) return;
+
+  // 4. Fertig: Auswahl Shop oder neuer Job
+  hintEl.remove();
+  hintEl = null;
+  const bt = put(el('d-btns', '<button class="d-pbtn">Fertig</button>'));
+  anim(bt, [{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 260 });
+  running = false;
+  skipping = false;
+  rate = 1;
+  bt.firstChild.focus({ preventScroll: true });
+  bt.firstChild.onclick = () => choice(sc, shop, onNext);
 }

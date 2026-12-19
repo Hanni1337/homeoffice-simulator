@@ -252,26 +252,55 @@ export const TITLES = [
   },
 ];
 
-// Ende eines Jobs
+// Ende eines Jobs: Arbeitszeugnis (Texte und Noten sind Vorschläge).
+// Zeilen: [Bereich, Text, Note]. Note 'zock' wird aus den Zockpunkten pro Tag berechnet,
+// Note null bekommt einen Strich. Texte dürfen Funktionen von r sein (r = Ergebnis von loseJob()).
 export const GAME_OVER = {
   boss: {
-    title: 'Gekündigt!',
-    headline: 'Der Chef will dich morgen um 8 sprechen.',
-    text: 'Der Chef-Verdacht hat 100 erreicht. Den Job bist du los.',
+    stamp: 'GEKÜNDIGT!',
+    color: '#e0403a',
+    lines: [
+      ['Arbeitsleistung', 'Er erweckte stets den Anschein, beschäftigt zu sein.', 5],
+      ['Zuverlässigkeit', 'Dem Chef-Verdacht entkam er nur knapp. Nicht knapp genug.', 6],
+      ['Zockleistung', null, 'zock'],
+      ['Verhalten gegenüber Kollegen', 'Kevin vermisst ihn nicht.', 4],
+    ],
+    sign: ['Der Chef', 'i. A. Teams-Admin'],
   },
   home: {
-    title: 'Krach zu Hause!',
-    headline: 'Familienrat: Ab sofort arbeitest du im Büro.',
-    text: 'Der Haussegen ist auf 0. Ohne Homeoffice ist dieser Job für dich gelaufen.',
+    stamp: 'KRACH!',
+    color: '#d0459a',
+    lines: [
+      ['Haushalt', 'Wäsche und Geschirr blieben regelmäßig liegen.', 6],
+      ['Familienleben', 'Der Familienrat tagte und entschied einstimmig: ab ins Büro.', 6],
+      ['Zockleistung', null, 'zock'],
+      ['Arbeitsleistung', 'Im Büro wird er sich umgewöhnen müssen.', 3],
+    ],
+    sign: ['Der Familienrat', 'i. A. deine Frau'],
   },
   friends: {
-    title: 'Du kündigst!',
-    headline: 'Pixel Legends geht vor: Du kündigst selbst.',
-    text: (r) =>
-      `Nur ${r.points} von ${r.goal} Zockpunkten. Im Gruppenchat lachen sie über dich. ` +
-      'Damit du endlich mehr Zeit zum Zocken hast, schmeißt du den Job hin.',
+    stamp: 'DU KÜNDIGST!',
+    color: '#1f8a3a',
+    // Vorher kommt der Game-Over-Schirm
+    gameOver: ['Genug mit Arbeit. Zocken geht vor.', 'Du kündigst deinen Job und widmest dich voll deiner Gamer-Karriere.'],
+    lines: [
+      ['Arbeitsleistung', 'Der Chef hatte nie Grund zur Klage.', 2],
+      ['Zockleistung', (r) => `Nur ${r.todayPoints} von ${r.goal} Punkten. Das Tagesziel wurde klar verfehlt.`, 6],
+      ['Ansehen bei den Freunden', 'Er wurde im Gruppenchat zunehmend vermisst.', 5],
+      ['Beendigungsgrund', 'Er schied auf eigenen Wunsch aus, um mehr zu zocken.', null],
+    ],
+    sign: ['Gez. Tobi, Mia, Dennis', 'i. A. Gruppenchat'],
   },
 };
+
+// Note für die Zockleistung: durchschnittliche Zockpunkte pro Tag im Job (Vorschlag)
+export const ZOCK_GRADES = [
+  [200, 1, 'Hier zeigte er außergewöhnlichen Einsatz.'],
+  [150, 2, 'Hier zeigte er großen Einsatz.'],
+  [110, 3, 'Hier war er stets bemüht.'],
+  [70, 4, 'Hier ist noch Luft nach oben.'],
+  [0, 5, 'Selbst hier enttäuschte er.'],
+];
 
 // Zufallszahl aus einem Bereich [min, max] der Config
 export function randRange(rng, [min, max], integer = true) {
